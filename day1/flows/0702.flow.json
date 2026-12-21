@@ -1,0 +1,655 @@
+[
+  {
+    "id": "da11000000000001",
+    "type": "tab",
+    "label": "0702 レポート発行",
+    "disabled": false,
+    "info": "Node-REDの開始・停止で運転します。測定値は5秒ごとにInfluxDBに保存し、発行間隔ごとの集計結果をMySQLに1行保存します。レポート一覧は /daily-http/ です。",
+    "env": [
+      {
+        "name": "TRAINEE_ID",
+        "value": "01",
+        "type": "str"
+      },
+      {
+        "name": "REPORTS_ENABLED",
+        "value": "true",
+        "type": "bool"
+      }
+    ]
+  },
+  {
+    "id": "da11000000000030",
+    "type": "group",
+    "z": "da11000000000001",
+    "name": "疑似データの生成と保存",
+    "style": {
+      "stroke": "#547969",
+      "fill": "#eaf2ed",
+      "label": true,
+      "color": "#547969"
+    },
+    "nodes": [
+      "da11000000000020",
+      "da11000000000028",
+      "da11000000000029",
+      "da1100000000002a",
+      "da11000000000021",
+      "da11000000000023",
+      "da11000000000024",
+      "da11000000000036"
+    ]
+  },
+  {
+    "id": "da11000000000032",
+    "type": "group",
+    "z": "da11000000000001",
+    "name": "InfluxDBから読み込んで集計",
+    "style": {
+      "stroke": "#6a6491",
+      "fill": "#f0eef8",
+      "label": true,
+      "color": "#6a6491"
+    },
+    "nodes": [
+      "da11000000000022",
+      "da11000000000017",
+      "da11000000000019"
+    ]
+  },
+  {
+    "id": "da11000000000033",
+    "type": "group",
+    "z": "da11000000000001",
+    "name": "MySQLで読み書き",
+    "style": {
+      "stroke": "#916539",
+      "fill": "#f8f0e4",
+      "label": true,
+      "color": "#916539"
+    },
+    "nodes": [
+      "da11000000000016",
+      "da1100000000004b"
+    ]
+  },
+  {
+    "id": "da11000000000020",
+    "type": "comment",
+    "z": "da11000000000001",
+    "name": "5秒ごとに測定、5分ごとにレポート発行",
+    "info": "「疑似データを作る」で5秒ごとの温度・在庫・生産数などを作ります。在庫数は良品の生産数と販売数に連動します。一部の低温回で不良品が発生します。",
+    "x": 440,
+    "y": 100,
+    "wires": [],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000028",
+    "type": "inject",
+    "z": "da11000000000001",
+    "name": "開始",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.5,
+    "topic": "start",
+    "payload": "",
+    "payloadType": "str",
+    "x": 155,
+    "y": 100,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000029",
+    "type": "inject",
+    "z": "da11000000000001",
+    "name": "停止",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.5,
+    "topic": "stop",
+    "payload": "",
+    "payloadType": "str",
+    "x": 155,
+    "y": 160,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da1100000000002a",
+    "type": "inject",
+    "z": "da11000000000001",
+    "name": "1秒ごとに時刻を確認",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "1",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.5,
+    "topic": "tick",
+    "payload": "",
+    "payloadType": "str",
+    "x": 155,
+    "y": 220,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000036",
+    "type": "inject",
+    "z": "da11000000000001",
+    "g": "da11000000000030",
+    "name": "発行間隔（分）",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "report-interval",
+    "payload": "5",
+    "payloadType": "num",
+    "x": 155,
+    "y": 275,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ]
+  },
+  {
+    "id": "da11000000000021",
+    "type": "function",
+    "z": "da11000000000001",
+    "name": "疑似データ生成と発行タイマー",
+    "func": "const sampleInterval = 5000;\nconst millisecondsPerMinute = 60000;\nconst reportReadTimeout = 10000;\nconst now = Date.now();\nlet schedule = flow.get(\"hourlySchedule\") ?? { running: false };\nconst configuredMinutes = flow.get(\"reportIntervalMinutes\");\nconst settings = {\n    intervalMinutes: configuredMinutes ?? 5,\n    cycleSeconds: 0.5,\n    targetQuality: 99.8,\n};\n\nif (msg.topic === \"report-interval\") {\n    const minutes = msg.payload;\n    const interval = minutes * millisecondsPerMinute;\n    if (schedule.running) {\n        node.warn(\"発行間隔を変えるには停止してください。\");\n        return null;\n    }\n    if (!Number.isSafeInteger(minutes) || minutes < 1 || !Number.isFinite(new Date(now + interval).getTime())) {\n        node.warn(\"発行間隔は1分以上の整数で指定してください。\");\n        return null;\n    }\n    flow.set(\"reportIntervalMinutes\", minutes);\n    node.status({ fill: \"blue\", shape: \"ring\", text: minutes + \"分ごとに発行\" });\n    return null;\n}\n\nif (msg.topic === \"start\" && !schedule.running) {\n    const reportInterval = settings.intervalMinutes * millisecondsPerMinute;\n    schedule = {\n        running: true, startedAt: now, nextSampleAt: now,\n        reportInterval,\n        nextReportEnd: configuredMinutes != null || env.get(\"REPORTS_ENABLED\") === true\n            ? now + reportInterval : null,\n        settings,\n        sequence: 0, pending: null,\n    };\n    flow.set(\"hourlySchedule\", schedule);\n    node.status({ fill: \"green\", shape: \"dot\", text: \"測定中\" });\n    return null;\n}\n\nif (msg.topic === \"stop\") {\n    schedule.running = false;\n    schedule.pending = null;\n    delete schedule.readDeadline;\n    flow.set(\"hourlySchedule\", schedule);\n    node.status({ fill: \"grey\", shape: \"ring\", text: \"停止中\" });\n    return null;\n}\n\nif (!schedule.running) return null;\n\nconst job = msg.hourlyJob;\nif (job) {\n    if (job.runId !== schedule.startedAt) return null;\n    if (msg.error && (job.sequence === schedule.pending || job.phase === \"save\")) {\n        schedule.pending = null;\n        delete schedule.readDeadline;\n        schedule.running = false;\n        flow.set(\"hourlySchedule\", schedule);\n        node.status({ fill: \"red\", shape: \"ring\", text: \"エラーで停止\" });\n        return null;\n    }\n    if (job.phase === \"sample\" && job.sequence === schedule.pending) {\n        schedule.pending = null;\n        schedule.nextSampleAt = job.through;\n        schedule.simulation = job.simulation;\n        flow.set(\"hourlySchedule\", schedule);\n    }\n    return null;\n}\n\nif (msg.topic !== \"tick\") return null;\nif (schedule.readDeadline != null && now >= schedule.readDeadline) {\n    schedule.pending = null;\n    delete schedule.readDeadline;\n    schedule.running = false;\n    flow.set(\"hourlySchedule\", schedule);\n    node.status({ fill: \"red\", shape: \"ring\", text: \"InfluxDB応答なし\" });\n    node.warn(\"InfluxDBから応答がありません。接続先を確認してください。\");\n    return null;\n}\nif (schedule.pending !== null) return null;\n\nconst nextJob = { runId: schedule.startedAt, sequence: schedule.sequence + 1 };\nconst through = schedule.nextReportEnd == null ? now : Math.min(now, schedule.nextReportEnd - 1);\nif (schedule.nextSampleAt <= through) {\n    nextJob.phase = \"sample\";\n    const active = schedule.settings ?? settings;\n    schedule.sequence = schedule.pending = nextJob.sequence;\n    flow.set(\"hourlySchedule\", schedule);\n    msg.hourlyJob = nextJob;\n    const batch = createSampleBatch(nextJob, {\n        from: schedule.nextSampleAt,\n        through,\n        windowStart: schedule.nextReportEnd == null ? schedule.startedAt : schedule.nextReportEnd - schedule.reportInterval,\n        normalWaste: active.targetQuality == null ? active.normalWaste : 100 - active.targetQuality,\n        state: schedule.simulation,\n    });\n    return [batch, null];\n}\n\nif (schedule.nextReportEnd != null && now >= schedule.nextReportEnd) {\n    nextJob.phase = \"report\";\n    nextJob.start = schedule.nextReportEnd - schedule.reportInterval;\n    nextJob.end = schedule.nextReportEnd;\n    nextJob.cycleSeconds = (schedule.settings ?? settings).cycleSeconds;\n    schedule.sequence = schedule.pending = nextJob.sequence;\n    schedule.readDeadline = now + reportReadTimeout;\n    flow.set(\"hourlySchedule\", schedule);\n    return [null, { hourlyJob: nextJob }];\n}\nreturn null;\n\nfunction createSampleBatch(job, { from, through, windowStart, normalWaste, state }) {\n    const traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\");\n    const coldEventIntervalSeconds = 300;\n    const coldEventStartOffset = coldEventIntervalSeconds / 2;\n    const coldEventDuration = 15;\n    const coldEventsPerDefect = 5;\n    const normalProductionPerSecond = 1.83;\n    const coldProductionPerSecond = 1.63;\n    const stopCycleSamples = 12;\n    const normalGoodPerSample = (sampleInterval / 1000) *\n        normalProductionPerSecond * (1 - 1 / stopCycleSamples) * (1 - normalWaste / 100);\n    const averageDemand = normalGoodPerSample * 0.99;\n    const quietSaleChance = 0.04;\n    const salesSeed = (job.runId ^ 0x9e3779b9) >>> 0;\n    const simulation = state ? { ...state } : {\n        stock: 50, unitCarry: 0, normalRejectCarry: 0, lastDefectEvent: null,\n        recent: [],\n        temperatureRandom: job.runId >>> 0,\n        salesRandom: salesSeed,\n    };\n\n    function advanceRandom(seed) {\n        return (Math.imul(seed, 1664525) + 1013904223) >>> 0;\n    }\n\n    if (from === windowStart) {\n        // Round the usual reject count down within each report to respect its target rate.\n        simulation.unitCarry = 0;\n        simulation.normalRejectCarry = 0;\n    }\n\n    const points = [];\n    let timestamp = from;\n    for (; timestamp <= through; timestamp += sampleInterval) {\n        const elapsed = (timestamp - job.runId) / 1000;\n        const index = (timestamp - job.runId) / sampleInterval;\n        const phase = elapsed % coldEventIntervalSeconds;\n        const isCold = phase >= coldEventStartOffset && phase < coldEventStartOffset + coldEventDuration;\n        const nominalTemperature = isCold ? 180 : 200;\n        // The timer confirms this state only after InfluxDB saves the samples.\n        simulation.temperatureRandom = advanceRandom(simulation.temperatureRandom ?? job.runId);\n        const temperatureVariation = (simulation.temperatureRandom / 2 ** 32 - 0.5) * 0.4;\n\n        const runSeconds = index % stopCycleSamples === 9 ? 0 : sampleInterval / 1000;\n        const productionPerSecond = isCold ? coldProductionPerSecond : normalProductionPerSecond;\n        const units = simulation.unitCarry + runSeconds * productionPerSecond;\n        const total = Math.floor(units);\n        simulation.unitCarry = units - total;\n        const normalRejects = simulation.normalRejectCarry + total * normalWaste / 100;\n        const normalRejected = Math.floor(normalRejects);\n        simulation.normalRejectCarry = normalRejects - normalRejected;\n        // Make the first cold event visible in the exercise, then repeat every fifth event.\n        const coldEvent = Math.floor(elapsed / coldEventIntervalSeconds);\n        const coldDefect = isCold && coldEvent % coldEventsPerDefect === 0 &&\n            total > 0 && simulation.lastDefectEvent !== coldEvent;\n        const rejected = coldDefect ? Math.max(1, normalRejected) : normalRejected;\n        if (coldDefect) simulation.lastDefectEvent = coldEvent;\n        simulation.salesRandom = advanceRandom(simulation.salesRandom ?? salesSeed);\n        const market = simulation.salesRandom / 2 ** 32;\n        const activeSaleChance = 1 - quietSaleChance;\n        const demandWithVariation = market < quietSaleChance ? 0 : averageDemand *\n            (0.8 + 0.4 * (market - quietSaleChance) / activeSaleChance) / activeSaleChance;\n        // Round probabilistically so small per-sample demand keeps the intended average.\n        simulation.salesRandom = advanceRandom(simulation.salesRandom);\n        const demand = Math.floor(demandWithVariation + simulation.salesRandom / 2 ** 32);\n        const availableStock = simulation.stock + total - rejected;\n        const sold = Math.min(demand, availableStock);\n        simulation.stock = availableStock - sold;\n        simulation.recent = [...simulation.recent.slice(-2), { total, rejected }];\n        const recent = simulation.recent.reduce((sum, sample) => ({\n            total: sum.total + sample.total, rejected: sum.rejected + sample.rejected,\n        }), { total: 0, rejected: 0 });\n\n        const readings = {\n            stock_quantity: simulation.stock,\n            oven_temperature: Math.round((nominalTemperature + temperatureVariation) * 100) / 100,\n            waste_rate: recent.total > 0 ? (recent.rejected / recent.total) * 100 : 0,\n            run_seconds: runSeconds,\n            production_count: total,\n            reject_count: rejected,\n        };\n        for (const [sensorId, value] of Object.entries(readings)) {\n            points.push({\n                timestamp, fields: { value },\n                tags: { trainee_id: traineeId, sensor_id: sensorId, source: \"hourly-synthetic\" },\n            });\n        }\n    }\n    return {\n        hourlyJob: { ...job, through: timestamp, simulation },\n        measurement: \"sensor_data\",\n        payload: points,\n    };\n}",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 440,
+    "y": 160,
+    "wires": [
+      [
+        "da11000000000023"
+      ],
+      [
+        "da11000000000022"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000023",
+    "type": "influxdb3-write",
+    "z": "da11000000000001",
+    "name": "疑似データをInfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 735,
+    "y": 160,
+    "wires": [
+      [
+        "da11000000000021",
+        "da11000000000024"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000024",
+    "type": "debug",
+    "z": "da11000000000001",
+    "name": "測定データの書き込み結果",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1010,
+    "y": 160,
+    "wires": [],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000022",
+    "type": "function",
+    "z": "da11000000000001",
+    "g": "da11000000000032",
+    "name": "集計期間をSQLにする",
+    "func": "const job = msg.hourlyJob;\nif (!job) return null;\n\nconst traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\").replace(/'/g, \"''\");\nconst start = new Date(job.start).toISOString();\nconst end = new Date(job.end).toISOString();\nmsg.query = `SELECT sensor_id, AVG(\"value\") AS average_value, SUM(\"value\") AS total_value,\n    COUNT(\"value\") AS sample_count\n    FROM sensor_data\n    WHERE trainee_id = '${traineeId}' AND source = 'hourly-synthetic'\n      AND sensor_id IN ('stock_quantity', 'oven_temperature', 'run_seconds', 'production_count', 'reject_count')\n      AND \"value\" IS NOT NULL AND time >= to_timestamp('${start}') AND time < to_timestamp('${end}')\n    GROUP BY sensor_id`;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 730,
+    "y": 350,
+    "wires": [
+      [
+        "da11000000000017"
+      ]
+    ]
+  },
+  {
+    "id": "da11000000000017",
+    "type": "influxdb3-read",
+    "z": "da11000000000001",
+    "g": "da11000000000032",
+    "host": "",
+    "token": "",
+    "database": "",
+    "query": "",
+    "x": 995,
+    "y": 350,
+    "wires": [
+      [
+        "da11000000000019"
+      ]
+    ]
+  },
+  {
+    "id": "da11000000000019",
+    "type": "function",
+    "z": "da11000000000001",
+    "name": "レポートの集計値をまとめる",
+    "func": "const job = msg.hourlyJob;\nconst schedule = flow.get(\"hourlySchedule\");\nif (!job || !schedule?.running || schedule.startedAt !== job.runId || schedule.pending !== job.sequence) return null;\ndelete schedule.readDeadline;\nflow.set(\"hourlySchedule\", schedule);\n\nif (!Array.isArray(msg.payload)) {\n    node.error(\"レポートの集計に必要な測定値を取得できませんでした。\", msg);\n    return null;\n}\n\nconst stats = Object.fromEntries(msg.payload.map(row => [row.sensor_id, row]));\nconst sensors = [\"stock_quantity\", \"oven_temperature\", \"run_seconds\", \"production_count\", \"reject_count\"];\nconst expectedCount = (job.end - job.start) / 5000;\nif (sensors.some(sensorId => !Number.isFinite(stats[sensorId]?.average_value) ||\n        !Number.isFinite(stats[sensorId].total_value) ||\n        Number(stats[sensorId].sample_count) !== expectedCount)) {\n    node.error(\"レポートの集計に必要な測定値を取得できませんでした。\", msg);\n    return null;\n}\n\nconst total = stats.production_count.total_value;\nconst rejected = stats.reject_count.total_value;\nconst wastePercent = total > 0 ? (rejected / total) * 100 : null;\nconst utc = time => new Date(time).toISOString().slice(0, -1).replace(\"T\", \" \");\nmsg.topic = \"INSERT INTO daily_reports (trainee_id, start_at, end_at, average_stock_quantity, \" +\n    \"average_oven_temperature, average_waste_rate, planned_seconds, run_seconds, ideal_cycle_seconds, \" +\n    \"total_count, reject_count, comment, submission_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \" +\n    \"ON DUPLICATE KEY UPDATE id = id\";\nmsg.payload = [\n    String(env.get(\"TRAINEE_ID\") ?? \"01\"), utc(job.start), utc(job.end),\n    stats.stock_quantity.average_value, stats.oven_temperature.average_value, wastePercent,\n    (job.end - job.start) / 1000, stats.run_seconds.total_value, job.cycleSeconds, total, rejected,\n    \"\", \"hourly-\" + job.start,\n];\n// This aggregation has finished. The next window can start while MySQL saves this report.\nschedule.pending = null;\nschedule.nextReportEnd += schedule.reportInterval;\nflow.set(\"hourlySchedule\", schedule);\njob.phase = \"save\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1285,
+    "y": 350,
+    "wires": [
+      [
+        "da11000000000016"
+      ]
+    ],
+    "g": "da11000000000032"
+  },
+  {
+    "id": "da11000000000016",
+    "type": "mysql",
+    "z": "da11000000000001",
+    "mydb": "da1100000000001c",
+    "name": "レポートをMySQLで読み書き",
+    "x": 995,
+    "y": 495,
+    "wires": [
+      [
+        "da1100000000004b"
+      ]
+    ],
+    "g": "da11000000000033"
+  },
+  {
+    "id": "da1100000000001c",
+    "type": "MySQLdatabase",
+    "name": "",
+    "host": "localhost",
+    "port": "3306",
+    "db": "iot_db",
+    "tz": "Z",
+    "charset": "UTF8MB4"
+  },
+  {
+    "id": "da1100000000004b",
+    "type": "debug",
+    "z": "da11000000000001",
+    "g": "da11000000000033",
+    "name": "MySQLの保存結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload.affectedRows",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1285,
+    "y": 495,
+    "wires": []
+  },
+  {
+    "id": "da1100000000004c",
+    "type": "group",
+    "z": "da11000000000001",
+    "name": "レポート一覧（GET）",
+    "style": {
+      "stroke": "#4b6b8c",
+      "fill": "#e9f1f9",
+      "label": true,
+      "color": "#4b6b8c"
+    },
+    "nodes": [
+      "da11000000000040",
+      "da11000000000041",
+      "da11000000000042",
+      "da11000000000043",
+      "da11000000000044"
+    ]
+  },
+  {
+    "id": "da11000000000040",
+    "type": "http in",
+    "z": "da11000000000001",
+    "name": "レポート一覧を開く",
+    "x": 155,
+    "y": 860,
+    "wires": [
+      [
+        "da11000000000041"
+      ]
+    ],
+    "url": "/daily-http",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "g": "da1100000000004c"
+  },
+  {
+    "id": "da11000000000041",
+    "type": "change",
+    "z": "da11000000000001",
+    "g": "da1100000000004c",
+    "name": "一覧のSQLを用意",
+    "x": 365,
+    "y": 860,
+    "wires": [
+      [
+        "da11000000000042"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "topic",
+        "pt": "msg",
+        "to": "SELECT CAST(id AS CHAR) AS id, revision, comment, DATE_FORMAT(DATE_ADD(start_at, INTERVAL 9 HOUR), '%m/%d %H:%i') AS period_start, DATE_FORMAT(DATE_ADD(end_at, INTERVAL 9 HOUR), '%m/%d %H:%i') AS period_end, COALESCE(CONCAT(ROUND(average_oven_temperature, 1), ' ℃'), '—') AS oven, COALESCE(CONCAT(ROUND(average_stock_quantity), ' 個'), '—') AS stock, COALESCE(CONCAT(ROUND(quality_pct, 2), ' %'), '—') AS quality, DATE_FORMAT(DATE_ADD('1970-01-01 09:00:00', INTERVAL FLOOR(UNIX_TIMESTAMP(created_at)) SECOND), '%m/%d %H:%i:%s') AS created, DATE_FORMAT(DATE_ADD('1970-01-01 09:00:00', INTERVAL FLOOR(UNIX_TIMESTAMP(updated_at)) SECOND), '%m/%d %H:%i:%s') AS updated FROM daily_reports WHERE trainee_id = ? AND submission_key LIKE 'hourly-%' ORDER BY start_at DESC, id DESC LIMIT 100",
+        "tot": "str"
+      },
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "($id := $env(\"TRAINEE_ID\"); [$id != \"\" and $id != null ? $string($id) : \"01\"])",
+        "tot": "jsonata"
+      },
+      {
+        "t": "set",
+        "p": "saved",
+        "pt": "msg",
+        "to": "req.query.result = \"saved\"",
+        "tot": "jsonata"
+      },
+      {
+        "t": "set",
+        "p": "conflict",
+        "pt": "msg",
+        "to": "req.query.result = \"conflict\"",
+        "tot": "jsonata"
+      },
+      {
+        "t": "set",
+        "p": "headers",
+        "pt": "msg",
+        "to": "{\"Content-Type\":\"text/html; charset=utf-8\",\"Cache-Control\":\"no-store\",\"Content-Security-Policy\":\"frame-ancestors 'none'\"}",
+        "tot": "json"
+      }
+    ]
+  },
+  {
+    "id": "da11000000000042",
+    "type": "mysql",
+    "z": "da11000000000001",
+    "name": "レポートを取得",
+    "x": 580,
+    "y": 860,
+    "wires": [
+      [
+        "da11000000000043"
+      ]
+    ],
+    "mydb": "da1100000000001c",
+    "g": "da1100000000004c"
+  },
+  {
+    "id": "da11000000000043",
+    "type": "template",
+    "z": "da11000000000001",
+    "name": "一覧と編集フォーム",
+    "x": 820,
+    "y": 860,
+    "wires": [
+      [
+        "da11000000000044"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "mustache",
+    "template": "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>クリスマスケーキ製造レポート</title>\n<style>\n  body { margin: 0; background: #f6f8f6; color: #202822; font: 16px/1.6 system-ui, sans-serif; }\n  main { max-width: 1120px; padding: 32px 20px; margin: auto; }\n  h1 { margin: 0 0 12px; font-size: clamp(1.4rem, 4vw, 2rem); }\n  .table-wrap { overflow-x: auto; background: white; border: 1px solid #ced8d0; border-radius: 8px; }\n  table { width: 100%; border-collapse: collapse; }\n  caption { padding: 12px; text-align: left; color: #445248; }\n  th, td { border-top: 1px solid #dbe3dd; padding: 10px 12px; vertical-align: top; }\n  th { background: #e9f0ea; text-align: left; }\n  td { white-space: nowrap; }\n  .comment { min-width: 13rem; white-space: normal; }\n  .comment p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }\n  summary { color: #245d40; cursor: pointer; }\n  form { margin-top: .5rem; }\n  textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; }\n  button { margin-top: .4rem; padding: .4rem .75rem; background: #245d40; color: white;\n           border: 0; border-radius: 4px; font: inherit; cursor: pointer; }\n  [role=\"status\"], [role=\"alert\"] { padding: 8px 12px; background: #e6f2e9; }\n  [role=\"alert\"] { background: #fff1dd; }\n</style>\n</head>\n<body>\n<main>\n  <h1>クリスマスケーキ製造レポート</h1>\n  {{#saved}}<p role=\"status\">コメントを保存しました。</p>{{/saved}}\n  {{#conflict}}<p role=\"alert\">レポートが更新されました。最新のコメントを確認してから編集してください。</p>{{/conflict}}\n  {{^payload}}<p>レポートがありません。Node-REDで自動発行を開始し、最初の保存を待ちます。</p>{{/payload}}\n  {{#payload.0}}\n  <div class=\"table-wrap\">\n    <table>\n      <caption>最新100件まで表示。時刻は日本時間です。</caption>\n      <thead><tr>\n        <th scope=\"col\">集計期間</th><th scope=\"col\">平均オーブン温度</th>\n        <th scope=\"col\">平均在庫数</th><th scope=\"col\">良品率</th>\n        <th scope=\"col\">作成日時</th><th scope=\"col\">更新日時</th><th scope=\"col\">コメント</th>\n      </tr></thead>\n      <tbody>\n      {{#payload}}\n        <tr>\n          <td>{{period_start}}<br>〜 {{period_end}}</td><td>{{oven}}</td>\n          <td>{{stock}}</td><td>{{quality}}</td><td>{{created}}</td><td>{{updated}}</td>\n          <td class=\"comment\">\n            {{#comment}}<p>{{comment}}</p>{{/comment}}\n            <details>\n              <summary>編集</summary>\n              <form method=\"post\" action=\"/daily-http/comment\">\n                <input type=\"hidden\" name=\"id\" value=\"{{id}}\">\n                <input type=\"hidden\" name=\"revision\" value=\"{{revision}}\">\n                <label for=\"comment-{{id}}\">コメント</label>\n                <textarea name=\"comment\" id=\"comment-{{id}}\" rows=\"3\" maxlength=\"1000\">\n{{comment}}</textarea>\n                <button type=\"submit\">保存</button>\n              </form>\n            </details>\n          </td>\n        </tr>\n      {{/payload}}\n      </tbody>\n    </table>\n  </div>\n  {{/payload.0}}\n</main>\n</body>\n</html>",
+    "output": "str",
+    "g": "da1100000000004c"
+  },
+  {
+    "id": "da11000000000044",
+    "type": "http response",
+    "z": "da11000000000001",
+    "name": "ブラウザに応答",
+    "x": 1080,
+    "y": 915,
+    "wires": [],
+    "statusCode": "",
+    "headers": {},
+    "g": "da1100000000004c"
+  },
+  {
+    "id": "da11000000000045",
+    "type": "http in",
+    "z": "da11000000000001",
+    "name": "コメントを受け取る",
+    "x": 155,
+    "y": 930,
+    "wires": [
+      [
+        "da11000000000046"
+      ]
+    ],
+    "url": "/daily-http/comment",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "g": "da1100000000004e"
+  },
+  {
+    "id": "da11000000000046",
+    "type": "function",
+    "z": "da11000000000001",
+    "name": "更新のSQLを用意",
+    "x": 365,
+    "y": 930,
+    "wires": [
+      [
+        "da11000000000047"
+      ],
+      [
+        "da11000000000044"
+      ]
+    ],
+    "func": "const headers = msg.req.headers;\nconst origin = msg.req.protocol + \"://\" + headers.host;\nif (headers.origin !== origin) {\n    msg.statusCode = 403;\n    msg.payload = \"レポート画面から開き直してください。\";\n    return [null, msg];\n}\n\nconst { id, revision, comment } = msg.payload ?? {};\nif (typeof id !== \"string\" || !/^[1-9]\\d{0,19}$/.test(id) ||\n    typeof revision !== \"string\" || !/^[1-9]\\d{0,9}$/.test(revision) ||\n    typeof comment !== \"string\" || comment.length > 2000) {\n    msg.statusCode = 400;\n    msg.payload = \"コメント欄を確認し、一覧から開き直してください。\";\n    return [null, msg];\n}\n\nmsg.topic = `UPDATE daily_reports\n    SET comment = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP(3)\n    WHERE trainee_id = ? AND submission_key LIKE 'hourly-%'\n      AND id = ? AND revision = ?`;\nmsg.payload = [comment.replace(/\\r\\n/g, \"\\n\"), String(env.get(\"TRAINEE_ID\") ?? \"01\"), id, Number(revision)];\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "g": "da1100000000004e"
+  },
+  {
+    "id": "da11000000000047",
+    "type": "mysql",
+    "z": "da11000000000001",
+    "name": "コメントを更新",
+    "x": 580,
+    "y": 930,
+    "wires": [
+      [
+        "da11000000000048"
+      ]
+    ],
+    "mydb": "da1100000000001c",
+    "g": "da1100000000004e"
+  },
+  {
+    "id": "da11000000000048",
+    "type": "function",
+    "z": "da11000000000001",
+    "name": "一覧に戻る",
+    "x": 820,
+    "y": 930,
+    "wires": [
+      [
+        "da11000000000044"
+      ]
+    ],
+    "func": "const result = msg.payload.affectedRows === 1 ? \"saved\" : \"conflict\";\nmsg.statusCode = 303;\nmsg.headers = { Location: \"/daily-http/?result=\" + result };\nmsg.payload = \"\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "g": "da1100000000004e"
+  },
+  {
+    "id": "da11000000000049",
+    "type": "catch",
+    "z": "da11000000000001",
+    "name": "画面処理のエラー",
+    "x": 580,
+    "y": 1000,
+    "wires": [
+      [
+        "da1100000000004a"
+      ]
+    ],
+    "scope": [
+      "da11000000000041",
+      "da11000000000042",
+      "da11000000000043",
+      "da11000000000046",
+      "da11000000000047",
+      "da11000000000048"
+    ],
+    "uncaught": false,
+    "g": "da1100000000004e"
+  },
+  {
+    "id": "da1100000000004a",
+    "type": "change",
+    "z": "da11000000000001",
+    "g": "da1100000000004e",
+    "name": "エラーを返す",
+    "x": 820,
+    "y": 1000,
+    "wires": [
+      [
+        "da11000000000044"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "statusCode",
+        "pt": "msg",
+        "to": "500",
+        "tot": "num"
+      },
+      {
+        "t": "set",
+        "p": "headers",
+        "pt": "msg",
+        "to": "{\"Content-Type\":\"text/plain; charset=utf-8\"}",
+        "tot": "json"
+      },
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "レポートを処理できませんでした。MySQLの接続設定を確認してください。",
+        "tot": "str"
+      }
+    ]
+  },
+  {
+    "id": "da1100000000004e",
+    "type": "group",
+    "name": "コメント保存（POST）",
+    "style": {
+      "stroke": "#4b6b8c",
+      "fill": "#e9f1f9",
+      "label": true,
+      "color": "#4b6b8c"
+    },
+    "nodes": [
+      "da11000000000045",
+      "da11000000000046",
+      "da11000000000047",
+      "da11000000000048",
+      "da11000000000049",
+      "da1100000000004a"
+    ],
+    "z": "da11000000000001"
+  }
+]

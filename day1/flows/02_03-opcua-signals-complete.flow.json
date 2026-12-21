@@ -1,0 +1,329 @@
+[
+  {
+    "id": "da10403300000001",
+    "type": "tab",
+    "label": "OPC UA 完成フロー",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "da10403300000011",
+    "type": "inject",
+    "z": "da10403300000001",
+    "name": "Browseを実行",
+    "topic": "ns=0;i=85",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 180,
+    "y": 80,
+    "wires": [
+      [
+        "da10403300000012"
+      ]
+    ]
+  },
+  {
+    "id": "da10403300000012",
+    "type": "OpcUa-Client",
+    "z": "da10403300000001",
+    "name": "OPC UA Browse",
+    "action": "browse",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "endpoint": "da10403300000099",
+    "x": 460,
+    "y": 80,
+    "wires": [
+      [
+        "da10403300000013"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10403300000013",
+    "type": "debug",
+    "z": "da10403300000001",
+    "name": "Browse結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 720,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "da10403300000021",
+    "type": "inject",
+    "z": "da10403300000001",
+    "name": "現在値をRead",
+    "topic": "ns=2;s=X0B;datatype=Boolean",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 180,
+    "y": 160,
+    "wires": [
+      [
+        "da10403300000022"
+      ]
+    ]
+  },
+  {
+    "id": "da10403300000022",
+    "type": "OpcUa-Client",
+    "z": "da10403300000001",
+    "name": "OPC UA Read",
+    "action": "read",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "endpoint": "da10403300000099",
+    "x": 460,
+    "y": 160,
+    "wires": [
+      [
+        "da10403300000023"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10403300000023",
+    "type": "debug",
+    "z": "da10403300000001",
+    "name": "Readの結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "x": 720,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "da10403300000031",
+    "type": "inject",
+    "z": "da10403300000001",
+    "name": "Subscribeを開始",
+    "topic": "ns=2;s=X0B;datatype=Boolean",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 180,
+    "y": 270,
+    "wires": [
+      [
+        "da10403300000032"
+      ]
+    ]
+  },
+  {
+    "id": "da10403300000043",
+    "type": "inject",
+    "z": "da10403300000001",
+    "name": "購読を停止",
+    "topic": "deletesubscription",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      },
+      {
+        "p": "action",
+        "v": "deletesubscription",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 180,
+    "y": 450,
+    "wires": [
+      [
+        "da10403300000032"
+      ]
+    ]
+  },
+  {
+    "id": "da10403300000032",
+    "type": "OpcUa-Client",
+    "z": "da10403300000001",
+    "name": "OPC UA Subscribe",
+    "action": "subscribe",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 120,
+    "timeUnit": "ms",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "endpoint": "da10403300000099",
+    "x": 460,
+    "y": 330,
+    "wires": [
+      [
+        "da10403300000033",
+        "da10403300000034"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10403300000033",
+    "type": "debug",
+    "z": "da10403300000001",
+    "name": "購読した信号",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "x": 720,
+    "y": 250,
+    "wires": []
+  },
+  {
+    "id": "da10403300000034",
+    "type": "function",
+    "z": "da10403300000001",
+    "name": "InfluxDB用に整形",
+    "func": "const traineeId = \"01\";\nconst status = msg.statusCode;\nconst isGood = status == null || status === \"Good\" || status.value === 0 || status.name === \"Good\";\nconst sensorId = typeof msg.topic === \"string\" ? msg.topic.split(\";datatype=\")[0] : \"\";\n\nlet timestamp = msg.sourceTimestamp;\nif (typeof timestamp === \"string\") {\n    timestamp = Date.parse(timestamp.replace(/^\"|\"$/g, \"\"));\n} else if (typeof timestamp?.getTime === \"function\") {\n    timestamp = timestamp.getTime();\n}\n\n// 保存できないメッセージはここで処理を止めます。\nif (typeof msg.payload !== \"boolean\" || !isGood || !sensorId ||\n    !Number.isFinite(timestamp) || timestamp < 0 || timestamp > 8.64e15) {\n    return null;\n}\n\nmsg.measurement = \"sensor_data\";\nmsg.payload = {\n    timestamp,\n    fields: { value: msg.payload ? 1 : 0 },\n    tags: {\n        trainee_id: traineeId,\n        sensor_id: sensorId,\n        source: \"opcua-direct\"\n    }\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 720,
+    "y": 330,
+    "wires": [
+      [
+        "da10403300000037"
+      ]
+    ]
+  },
+  {
+    "id": "da10403300000037",
+    "type": "influxdb3-write",
+    "z": "da10403300000001",
+    "name": "InfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 990,
+    "y": 330,
+    "wires": [
+      [
+        "da10403300000038"
+      ]
+    ]
+  },
+  {
+    "id": "da10403300000038",
+    "type": "debug",
+    "z": "da10403300000001",
+    "name": "書き込み後のメッセージ",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1260,
+    "y": 330,
+    "wires": []
+  },
+  {
+    "id": "da10403300000099",
+    "type": "OpcUa-Endpoint",
+    "name": "実習機 OPC UA",
+    "endpoint": "opc.tcp://127.0.0.1:4840/q00ucpu/",
+    "secpol": "None",
+    "secmode": "None",
+    "none": true,
+    "login": false
+  }
+]

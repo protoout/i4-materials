@@ -1,0 +1,222 @@
+[
+  {
+    "id": "e0702a0000000001",
+    "type": "tab",
+    "label": "温度の確認",
+    "disabled": false,
+    "info": "",
+    "env": []
+  },
+  {
+    "id": "e0702a0000000008",
+    "type": "inject",
+    "z": "e0702a0000000001",
+    "name": "温度を読み出す",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 160,
+    "y": 120,
+    "wires": [
+      [
+        "e0702a0000000009"
+      ]
+    ]
+  },
+  {
+    "id": "e0702a0000000009",
+    "type": "influxdb3-read",
+    "z": "e0702a0000000001",
+    "host": "",
+    "token": "",
+    "database": "",
+    "query": "SELECT time, temperature AS value, trainee_id FROM sensor_data WHERE trainee_id = '01' AND source = 'synthetic' AND sensor_id = 'temperature' AND time >= now() - INTERVAL '5 minutes' AND time <= now() AND temperature IS NOT NULL ORDER BY time",
+    "x": 375,
+    "y": 120,
+    "wires": [
+      [
+        "e0702a000000000a",
+        "e0702a000000000b"
+      ]
+    ]
+  },
+  {
+    "id": "e0702a000000000a",
+    "type": "debug",
+    "z": "e0702a0000000001",
+    "name": "温度の読み取り結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 620,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "e0702a000000000b",
+    "type": "function",
+    "z": "e0702a0000000001",
+    "name": "グラフ用に整形",
+    "func": "if (!Array.isArray(msg.payload)) {\n    node.error(\"InfluxDBから温度を読み出せませんでした\", msg);\n    return null;\n}\n\nconst points = msg.payload\n    .map(row => {\n        const time = String(row.time);\n        const timeWithZone = /(?:Z|[+-]\\d{2}:?\\d{2})$/i.test(time) ? time : time + \"Z\";\n        return {\n            time_ms: Date.parse(timeWithZone),\n            value: row.value,\n            trainee_id: row.trainee_id\n        };\n    })\n    .filter(point => Number.isFinite(point.time_ms) && Number.isFinite(point.value))\n    .sort((a, b) => a.time_ms - b.time_ms);\n\nif (points.length === 0) {\n    node.warn(\"書き込みフローで温度を送ってから、もう一度読み出してください\");\n    return null;\n}\n\nmsg.payload = points;\nmsg.topic = \"温度\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 620,
+    "y": 160,
+    "wires": [
+      [
+        "e0702a000000000c"
+      ]
+    ]
+  },
+  {
+    "id": "e0702a000000000c",
+    "type": "ui-chart",
+    "z": "e0702a0000000001",
+    "group": "e0702a0000000004",
+    "name": "温度グラフ",
+    "label": "温度の推移（℃）",
+    "order": 2,
+    "chartType": "line",
+    "category": "topic",
+    "categoryType": "msg",
+    "xAxisLabel": "測定時刻",
+    "xAxisProperty": "time_ms",
+    "xAxisPropertyType": "property",
+    "xAxisType": "time",
+    "xAxisFormat": "{HH}:{mm}:{ss}",
+    "xAxisFormatType": "custom",
+    "yAxisLabel": "温度（℃）",
+    "yAxisProperty": "value",
+    "yAxisPropertyType": "property",
+    "action": "replace",
+    "stackSeries": false,
+    "showLegend": false,
+    "pointShape": "circle",
+    "pointRadius": 2,
+    "removeOlder": "0",
+    "removeOlderUnit": "3600",
+    "removeOlderPoints": "",
+    "colors": [
+      "#bc5521"
+    ],
+    "textColorDefault": true,
+    "gridColorDefault": true,
+    "width": "6",
+    "height": "4",
+    "x": 820,
+    "y": 160,
+    "wires": [
+      []
+    ],
+    "ymin": "175",
+    "ymax": "210",
+    "interpolation": "linear",
+    "className": ""
+  },
+  {
+    "id": "e0702a0000000002",
+    "type": "ui-base",
+    "name": "温度確認ダッシュボード",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-chart"
+    ],
+    "showPathInSidebar": false,
+    "navigationStyle": "none",
+    "titleBarStyle": "hidden"
+  },
+  {
+    "id": "e0702a0000000003",
+    "type": "ui-page",
+    "name": "温度の確認",
+    "ui": "e0702a0000000002",
+    "path": "/temperature",
+    "icon": "description",
+    "layout": "grid",
+    "theme": "e0702a0000000006",
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": "0",
+        "cols": "3"
+      },
+      {
+        "name": "Tablet",
+        "px": "576",
+        "cols": "6"
+      },
+      {
+        "name": "Small Desktop",
+        "px": "768",
+        "cols": "9"
+      },
+      {
+        "name": "Desktop",
+        "px": "1024",
+        "cols": "12"
+      }
+    ],
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
+  },
+  {
+    "id": "e0702a0000000004",
+    "type": "ui-group",
+    "name": "測定値",
+    "page": "e0702a0000000003",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false",
+    "groupType": "default",
+    "keepLoaded": false
+  },
+  {
+    "id": "e0702a0000000006",
+    "type": "ui-theme",
+    "name": "Default Theme",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#14605e",
+      "bgPage": "#eef3f2",
+      "groupBg": "#ffffff",
+      "groupOutline": "#dbe5e3"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "24px",
+      "groupGap": "16px",
+      "groupBorderRadius": "12px",
+      "widgetGap": "12px"
+    }
+  }
+]

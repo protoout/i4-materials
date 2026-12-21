@@ -1,0 +1,734 @@
+[
+  {
+    "id": "da10402000000000",
+    "type": "tab",
+    "label": "0402 OPC UA",
+    "disabled": false,
+    "info": "OPC UAで設備の信号を読み取ります。InfluxDBへ書き込むノードのConnectionで、0303で設定したInfluxDBの接続を選びます。"
+  },
+  {
+    "id": "da10402000000001",
+    "type": "inject",
+    "z": "da10402000000000",
+    "name": "Browseを実行",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=0;i=85",
+    "payload": "",
+    "payloadType": "date",
+    "x": 160,
+    "y": 60,
+    "wires": [
+      [
+        "da10402000000002"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000002",
+    "type": "OpcUa-Client",
+    "z": "da10402000000000",
+    "name": "OPC UA Browse",
+    "endpoint": "da1040200000000c",
+    "action": "browse",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "x": 430,
+    "y": 60,
+    "wires": [
+      [
+        "da10402000000003"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10402000000003",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "Browse結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 700,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "da10402000000004",
+    "type": "inject",
+    "z": "da10402000000000",
+    "name": "現在値をRead",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=2;s=X00;datatype=Boolean",
+    "payload": "",
+    "payloadType": "date",
+    "x": 160,
+    "y": 120,
+    "wires": [
+      [
+        "da10402000000005"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000005",
+    "type": "OpcUa-Client",
+    "z": "da10402000000000",
+    "name": "OPC UA Read",
+    "endpoint": "da1040200000000c",
+    "action": "read",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "x": 430,
+    "y": 120,
+    "wires": [
+      [
+        "da10402000000006"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10402000000006",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "Readの値・品質・時刻",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "x": 720,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "da10402000000007",
+    "type": "inject",
+    "z": "da10402000000000",
+    "name": "Subscribeを開始",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=2;s=X00;datatype=Boolean",
+    "payload": "500",
+    "payloadType": "num",
+    "x": 170,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000008"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000008",
+    "type": "OpcUa-Client",
+    "z": "da10402000000000",
+    "name": "OPC UA Subscribe",
+    "endpoint": "da1040200000000c",
+    "action": "subscribe",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "x": 430,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000014"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da1040200000001d",
+    "type": "inject",
+    "z": "da10402000000000",
+    "name": "設備時刻なしの信号を試す",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      },
+      {
+        "p": "statusCode",
+        "v": "{\"value\":0}",
+        "vt": "json"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=2;s=X00;datatype=Boolean",
+    "payload": "true",
+    "payloadType": "bool",
+    "x": 405,
+    "y": 245,
+    "wires": [
+      [
+        "da10402000000014"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000014",
+    "type": "switch",
+    "z": "da10402000000000",
+    "name": "信号の品質で分ける",
+    "property": "statusCode",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "jsonata_exp",
+        "v": "$not($exists(statusCode)) or statusCode = null or statusCode.value = 0",
+        "vt": "jsonata"
+      },
+      {
+        "t": "regex",
+        "v": "^Good(?:\\s|$)",
+        "vt": "str",
+        "case": false
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 3,
+    "x": 620,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000017"
+      ],
+      [
+        "da10402000000017"
+      ],
+      [
+        "da10402000000015"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000016",
+    "type": "change",
+    "z": "da10402000000000",
+    "name": "オン・オフと信号名を整える",
+    "rules": [
+      {
+        "t": "change",
+        "p": "payload",
+        "pt": "msg",
+        "from": "true",
+        "fromt": "bool",
+        "to": "1",
+        "tot": "num"
+      },
+      {
+        "t": "change",
+        "p": "payload",
+        "pt": "msg",
+        "from": "false",
+        "fromt": "bool",
+        "to": "0",
+        "tot": "num"
+      },
+      {
+        "t": "set",
+        "p": "opcua.signal",
+        "pt": "msg",
+        "to": "topic",
+        "tot": "msg"
+      },
+      {
+        "t": "change",
+        "p": "opcua.signal",
+        "pt": "msg",
+        "from": ";datatype=[\\s\\S]*$",
+        "fromt": "re",
+        "to": "",
+        "tot": "str"
+      }
+    ],
+    "x": 1120,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000018"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000017",
+    "type": "switch",
+    "z": "da10402000000000",
+    "name": "数値とオン・オフを通す",
+    "property": "payload",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "regex",
+        "v": "^-?Infinity$",
+        "vt": "str",
+        "case": false
+      },
+      {
+        "t": "istype",
+        "v": "number",
+        "vt": "number"
+      },
+      {
+        "t": "istype",
+        "v": "boolean",
+        "vt": "boolean"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 4,
+    "x": 870,
+    "y": 180,
+    "wires": [
+      [
+        "da1040200000001e"
+      ],
+      [
+        "da10402000000016"
+      ],
+      [
+        "da10402000000016"
+      ],
+      [
+        "da1040200000001e"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000018",
+    "type": "switch",
+    "z": "da10402000000000",
+    "name": "信号名を確認する",
+    "property": "opcua.signal",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "regex",
+        "v": "^(?:ns=\\d+;)?[isgb]=",
+        "vt": "str",
+        "case": false
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "x": 1350,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000019"
+      ],
+      [
+        "da1040200000001e"
+      ]
+    ]
+  },
+  {
+    "id": "da1040200000001e",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "保存対象外の値・信号名",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1130,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "da10402000000019",
+    "type": "switch",
+    "z": "da10402000000000",
+    "name": "設備の時刻があるか",
+    "property": "sourceTimestamp",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "nnull"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "x": 1580,
+    "y": 180,
+    "wires": [
+      [
+        "da1040200000001a"
+      ],
+      [
+        "da1040200000001b"
+      ]
+    ]
+  },
+  {
+    "id": "da1040200000001a",
+    "type": "change",
+    "z": "da10402000000000",
+    "name": "設備の時刻を使う",
+    "rules": [
+      {
+        "t": "set",
+        "p": "opcua.timestamp",
+        "pt": "msg",
+        "to": "(\n  $raw := sourceTimestamp;\n  $ts := $type($raw) = \"number\" ? $raw : $toMillis($replace($string($raw), /^\"|\"$/, \"\"));\n  $assert($exists($ts) and $ts >= -8640000000000000 and $ts <= 8640000000000000, \"設備時刻として扱えない値です\");\n  $ts\n)",
+        "tot": "jsonata"
+      }
+    ],
+    "x": 1820,
+    "y": 160,
+    "wires": [
+      [
+        "da10402000000009"
+      ]
+    ]
+  },
+  {
+    "id": "da1040200000001b",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "保存対象外の時刻",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1830,
+    "y": 260,
+    "wires": []
+  },
+  {
+    "id": "da1040200000001c",
+    "type": "catch",
+    "z": "da10402000000000",
+    "name": "設備時刻の変換エラー",
+    "scope": [
+      "da1040200000001a"
+    ],
+    "uncaught": false,
+    "x": 1580,
+    "y": 300,
+    "wires": [
+      [
+        "da1040200000001b"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000009",
+    "type": "change",
+    "z": "da10402000000000",
+    "name": "購読値を整形",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "{\n  \"value\": payload,\n  \"source\": \"opcua-direct\",\n  \"signal\": opcua.signal,\n  \"recorded_at\": $fromMillis(opcua.timestamp),\n  \"time_origin\": \"source\"\n}",
+        "tot": "jsonata"
+      },
+      {
+        "t": "delete",
+        "p": "opcua",
+        "pt": "msg"
+      }
+    ],
+    "x": 2050,
+    "y": 180,
+    "wires": [
+      [
+        "da1040200000000f",
+        "da1040200000000a"
+      ]
+    ]
+  },
+  {
+    "id": "da1040200000000a",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "購読した値・時刻",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 2290,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "da10402000000015",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "保存対象外の品質",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "statusCode",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 855,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "da1040200000000c",
+    "type": "OpcUa-Endpoint",
+    "endpoint": "opc.tcp://127.0.0.1:4840/q00ucpu/",
+    "secpol": "None",
+    "secmode": "None",
+    "none": true,
+    "login": false
+  },
+  {
+    "id": "da1040200000000f",
+    "type": "change",
+    "z": "da10402000000000",
+    "name": "InfluxDB用に整形",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.tags.trainee_id",
+        "pt": "msg",
+        "to": "01",
+        "tot": "str"
+      },
+      {
+        "t": "set",
+        "p": "measurement",
+        "pt": "msg",
+        "to": "sensor_data",
+        "tot": "str"
+      },
+      {
+        "t": "set",
+        "p": "payload.timestamp",
+        "pt": "msg",
+        "to": "$toMillis(payload.recorded_at)",
+        "tot": "jsonata"
+      },
+      {
+        "t": "move",
+        "p": "payload.value",
+        "pt": "msg",
+        "to": "payload.fields.value",
+        "tot": "msg"
+      },
+      {
+        "t": "move",
+        "p": "payload.signal",
+        "pt": "msg",
+        "to": "payload.tags.sensor_id",
+        "tot": "msg"
+      },
+      {
+        "t": "move",
+        "p": "payload.source",
+        "pt": "msg",
+        "to": "payload.tags.source",
+        "tot": "msg"
+      },
+      {
+        "t": "delete",
+        "p": "payload.recorded_at",
+        "pt": "msg"
+      },
+      {
+        "t": "delete",
+        "p": "payload.time_origin",
+        "pt": "msg"
+      }
+    ],
+    "x": 2290,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000010"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000010",
+    "type": "influxdb3-write",
+    "z": "da10402000000000",
+    "name": "InfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 2515,
+    "y": 180,
+    "wires": [
+      [
+        "da10402000000011"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000011",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "書き込み後のメッセージ",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 2760,
+    "y": 180,
+    "wires": []
+  },
+  {
+    "id": "da10402000000012",
+    "type": "catch",
+    "z": "da10402000000000",
+    "name": "書き込みエラー",
+    "scope": [
+      "da1040200000000f",
+      "da10402000000010"
+    ],
+    "uncaught": false,
+    "x": 2290,
+    "y": 240,
+    "wires": [
+      [
+        "da10402000000013"
+      ]
+    ]
+  },
+  {
+    "id": "da10402000000013",
+    "type": "debug",
+    "z": "da10402000000000",
+    "name": "エラー内容",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 2515,
+    "y": 240,
+    "wires": []
+  }
+]

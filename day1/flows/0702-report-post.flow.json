@@ -1,0 +1,144 @@
+[
+  {
+    "id": "da11070200000001",
+    "type": "group",
+    "name": "コメント保存（POST）",
+    "style": {
+      "stroke": "#4b6b8c",
+      "fill": "#e9f1f9",
+      "label": true,
+      "color": "#4b6b8c"
+    },
+    "nodes": [
+      "da11070200000002",
+      "da11070200000003",
+      "da11070200000004",
+      "da11070200000005",
+      "da11070200000006",
+      "da11070200000007"
+    ]
+  },
+  {
+    "id": "da11070200000002",
+    "type": "http in",
+    "name": "コメントを受け取る",
+    "x": 155,
+    "y": 100,
+    "wires": [
+      [
+        "da11070200000003"
+      ]
+    ],
+    "url": "/daily-http/comment",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "g": "da11070200000001"
+  },
+  {
+    "id": "da11070200000003",
+    "type": "function",
+    "name": "更新のSQLを用意",
+    "x": 365,
+    "y": 100,
+    "wires": [
+      [
+        "da11070200000004"
+      ],
+      []
+    ],
+    "func": "const headers = msg.req.headers;\nconst origin = msg.req.protocol + \"://\" + headers.host;\nif (headers.origin !== origin) {\n    msg.statusCode = 403;\n    msg.payload = \"レポート画面から開き直してください。\";\n    return [null, msg];\n}\n\nconst { id, revision, comment } = msg.payload ?? {};\nif (typeof id !== \"string\" || !/^[1-9]\\d{0,19}$/.test(id) ||\n    typeof revision !== \"string\" || !/^[1-9]\\d{0,9}$/.test(revision) ||\n    typeof comment !== \"string\" || comment.length > 2000) {\n    msg.statusCode = 400;\n    msg.payload = \"コメント欄を確認し、一覧から開き直してください。\";\n    return [null, msg];\n}\n\nmsg.topic = `UPDATE daily_reports\n    SET comment = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP(3)\n    WHERE trainee_id = ? AND submission_key LIKE 'hourly-%'\n      AND id = ? AND revision = ?`;\nmsg.payload = [comment.replace(/\\r\\n/g, \"\\n\"), String(env.get(\"TRAINEE_ID\") ?? \"01\"), id, Number(revision)];\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "g": "da11070200000001"
+  },
+  {
+    "id": "da11070200000004",
+    "type": "mysql",
+    "name": "コメントを更新",
+    "x": 580,
+    "y": 100,
+    "wires": [
+      [
+        "da11070200000005"
+      ]
+    ],
+    "mydb": "",
+    "g": "da11070200000001"
+  },
+  {
+    "id": "da11070200000005",
+    "type": "function",
+    "name": "一覧に戻る",
+    "x": 820,
+    "y": 100,
+    "wires": [
+      []
+    ],
+    "func": "const result = msg.payload.affectedRows === 1 ? \"saved\" : \"conflict\";\nmsg.statusCode = 303;\nmsg.headers = { Location: \"/daily-http/?result=\" + result };\nmsg.payload = \"\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "g": "da11070200000001"
+  },
+  {
+    "id": "da11070200000006",
+    "type": "catch",
+    "name": "画面処理のエラー",
+    "x": 580,
+    "y": 170,
+    "wires": [
+      [
+        "da11070200000007"
+      ]
+    ],
+    "scope": [
+      "da11070200000003",
+      "da11070200000004",
+      "da11070200000005"
+    ],
+    "uncaught": false,
+    "g": "da11070200000001"
+  },
+  {
+    "id": "da11070200000007",
+    "type": "change",
+    "name": "エラーを返す",
+    "x": 820,
+    "y": 170,
+    "wires": [
+      []
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "statusCode",
+        "pt": "msg",
+        "to": "500",
+        "tot": "num"
+      },
+      {
+        "t": "set",
+        "p": "headers",
+        "pt": "msg",
+        "to": "{\"Content-Type\":\"text/plain; charset=utf-8\"}",
+        "tot": "json"
+      },
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "レポートを処理できませんでした。MySQLの接続設定を確認してください。",
+        "tot": "str"
+      }
+    ],
+    "g": "da11070200000001"
+  }
+]

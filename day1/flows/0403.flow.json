@@ -1,0 +1,106 @@
+[
+  {
+    "id": "da10403000000000",
+    "type": "tab",
+    "label": "0403 工程サンプル",
+    "disabled": false,
+    "info": "コンベア、ハンド、回転台の状態を2サイクル分書き込みます。書き込みノードのConnectionで、0303で設定したInfluxDBの接続を選びます。"
+  },
+  {
+    "id": "da10403000000001",
+    "type": "inject",
+    "z": "da10403000000000",
+    "name": "練習用の2サイクルを書き込む",
+    "x": 180,
+    "y": 100,
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "wires": [
+      [
+        "da10403000000002"
+      ]
+    ]
+  },
+  {
+    "id": "da10403000000002",
+    "type": "function",
+    "z": "da10403000000000",
+    "name": "通常と待ちがある工程のデータ",
+    "x": 435,
+    "y": 100,
+    "func": "const traineeId = \"01\"; // 共有DBでは自分の受講者番号に変更\nconst second = 1000;\nconst start = Date.now() - 43 * second;\n// 範囲は開始秒を含み、終了秒を含みません。後半はハンドの開始待ちを長くします。\nconst activeTimes = {\n    conveyor_running: [[2, 7], [22, 27]],\n    hand_active: [[8, 12], [31, 35]],\n    turntable_active: [[13, 17], [36, 40]]\n};\n\nconst points = [];\nfor (let elapsed = 0; elapsed <= 42; elapsed += 1) {\n    for (const [signal, ranges] of Object.entries(activeTimes)) {\n        const active = ranges.some(([from, to]) => elapsed >= from && elapsed < to);\n        points.push({\n            timestamp: start + elapsed * second,\n            tags: { trainee_id: traineeId, sensor_id: signal, source: \"practice-plc\" },\n            fields: { value: active ? 1 : 0 }\n        });\n    }\n}\n\nmsg.measurement = \"sensor_data\";\nmsg.payload = points;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "da10403000000005"
+      ]
+    ]
+  },
+  {
+    "id": "da10403000000003",
+    "type": "catch",
+    "z": "da10403000000000",
+    "name": "書き込みエラー",
+    "x": 705,
+    "y": 160,
+    "scope": [
+      "da10403000000005"
+    ],
+    "uncaught": false,
+    "wires": [
+      [
+        "da10403000000004"
+      ]
+    ]
+  },
+  {
+    "id": "da10403000000004",
+    "type": "debug",
+    "z": "da10403000000000",
+    "name": "保存結果・書き込みエラー",
+    "x": 970,
+    "y": 100,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "da10403000000005",
+    "type": "influxdb3-write",
+    "z": "da10403000000000",
+    "name": "練習用の状態データを保存",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 710,
+    "y": 100,
+    "wires": [
+      [
+        "da10403000000004"
+      ]
+    ]
+  }
+]

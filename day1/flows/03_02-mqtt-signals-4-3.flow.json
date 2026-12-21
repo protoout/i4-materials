@@ -1,0 +1,56 @@
+[
+  {
+    "id": "da10503000000010",
+    "type": "tab",
+    "label": "練習用の温度をPublish",
+    "disabled": false,
+    "info": "mqtt outで練習用のブローカーを選び、injectのmsg.topicに講師から案内された練習用トピックを入れます。"
+  },
+  {
+    "id": "da10503000000011",
+    "type": "inject",
+    "z": "da10503000000010",
+    "name": "練習用の温度を送る",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"temperature\":22.5}",
+    "payloadType": "json",
+    "x": 220,
+    "y": 120,
+    "wires": [
+      [
+        "da10503000000012"
+      ]
+    ]
+  },
+  {
+    "id": "da10503000000012",
+    "type": "mqtt out",
+    "z": "da10503000000010",
+    "name": "練習用トピックへPublish",
+    "topic": "",
+    "qos": "0",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "",
+    "x": 460,
+    "y": 120,
+    "wires": []
+  }
+]

@@ -1,0 +1,131 @@
+[
+  {
+    "id": "da10901000000000",
+    "type": "tab",
+    "label": "0905 Day2 テーブル作成",
+    "disabled": false,
+    "info": "自分のMySQL接続を設定してから、作成と列の確認を手動で実行します。",
+    "env": []
+  },
+  {
+    "id": "da10901000000001",
+    "type": "inject",
+    "z": "da10901000000000",
+    "name": "テーブルを作成",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "[]",
+    "payloadType": "json",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "topic": "",
+    "x": 120,
+    "y": 80,
+    "wires": [
+      [
+        "da10901000000002"
+      ]
+    ]
+  },
+  {
+    "id": "da10901000000002",
+    "type": "template",
+    "z": "da10901000000000",
+    "name": "テーブル作成SQL",
+    "field": "topic",
+    "fieldType": "msg",
+    "format": "sql",
+    "syntax": "plain",
+    "template": "CREATE TABLE IF NOT EXISTS cake_orders (\n  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,\n  name VARCHAR(50) NOT NULL,\n  status VARCHAR(30) NOT NULL,\n  recorded_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)\n) DEFAULT CHARACTER SET utf8mb4;",
+    "output": "str",
+    "x": 310,
+    "y": 80,
+    "wires": [
+      [
+        "da10901000000004"
+      ]
+    ]
+  },
+  {
+    "id": "da10901000000003",
+    "type": "inject",
+    "z": "da10901000000000",
+    "name": "テーブルの列を確認",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "[]",
+    "payloadType": "json",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "topic": "SHOW COLUMNS FROM cake_orders;",
+    "x": 130,
+    "y": 140,
+    "wires": [
+      [
+        "da10901000000004"
+      ]
+    ]
+  },
+  {
+    "id": "da10901000000004",
+    "type": "mysql",
+    "z": "da10901000000000",
+    "name": "MySQLで実行",
+    "mydb": "",
+    "x": 510,
+    "y": 100,
+    "wires": [
+      [
+        "da10901000000005"
+      ]
+    ]
+  },
+  {
+    "id": "da10901000000005",
+    "type": "debug",
+    "z": "da10901000000000",
+    "name": "実行結果・エラー",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 740,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "da10901000000006",
+    "type": "catch",
+    "z": "da10901000000000",
+    "name": "MySQLのエラー",
+    "scope": [
+      "da10901000000004"
+    ],
+    "uncaught": false,
+    "x": 510,
+    "y": 180,
+    "wires": [
+      [
+        "da10901000000005"
+      ]
+    ]
+  }
+]

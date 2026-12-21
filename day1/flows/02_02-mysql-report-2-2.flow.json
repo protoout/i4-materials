@@ -1,0 +1,125 @@
+[
+  {
+    "id": "db07d5abf60a4d49",
+    "type": "group",
+    "name": "コメント保存（POST）",
+    "style": {
+      "stroke": "#79657d",
+      "fill": "#f2ecf4",
+      "label": true,
+      "color": "#79657d"
+    },
+    "nodes": [
+      "51e596259fbd44bb",
+      "4801026585414177",
+      "d672d233dd8c4a36",
+      "ef3c4ecc38f04308",
+      "994ab0da6d984d74",
+      "59c7c72f27144f26"
+    ]
+  },
+  {
+    "id": "51e596259fbd44bb",
+    "type": "http in",
+    "name": "コメントを受け取る",
+    "x": 170,
+    "y": 870,
+    "url": "/daily-http/comment",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "4801026585414177"
+      ]
+    ],
+    "g": "db07d5abf60a4d49"
+  },
+  {
+    "id": "4801026585414177",
+    "type": "function",
+    "name": "更新のSQLを用意",
+    "x": 390,
+    "y": 870,
+    "func": "const headers = msg.req.headers;\nconst origin = msg.req.protocol + \"://\" + headers.host;\nif (headers.origin !== origin) {\n    msg.statusCode = 403;\n    msg.payload = \"レポート画面から開き直してください。\";\n    return [null, msg];\n}\n\nconst { id, revision, comment } = msg.payload ?? {};\nif (typeof id !== \"string\" || !/^[1-9]\\d{0,19}$/.test(id) ||\n    typeof revision !== \"string\" || !/^[1-9]\\d{0,9}$/.test(revision) ||\n    typeof comment !== \"string\" || comment.length > 2000) {\n    msg.statusCode = 400;\n    msg.payload = \"コメント欄を確認し、一覧から開き直してください。\";\n    return [null, msg];\n}\n\nmsg.topic = `UPDATE daily_reports\n    SET comment = ?, revision = revision + 1, updated_at = CURRENT_TIMESTAMP(3)\n    WHERE trainee_id = ? AND submission_key LIKE 'hourly-%'\n      AND id = ? AND revision = ?`;\nmsg.payload = [comment.replace(/\\r\\n/g, \"\\n\"), String(env.get(\"TRAINEE_ID\") ?? \"01\"), id, Number(revision)];\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [],
+      [
+        "ef3c4ecc38f04308"
+      ]
+    ],
+    "g": "db07d5abf60a4d49"
+  },
+  {
+    "id": "d672d233dd8c4a36",
+    "type": "function",
+    "name": "一覧に戻る",
+    "x": 880,
+    "y": 870,
+    "func": "const result = msg.payload.affectedRows === 1 ? \"saved\" : \"conflict\";\nmsg.statusCode = 303;\nmsg.headers = { Location: \"/daily-http/?result=\" + result };\nmsg.payload = \"\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "ef3c4ecc38f04308"
+      ]
+    ],
+    "g": "db07d5abf60a4d49"
+  },
+  {
+    "id": "ef3c4ecc38f04308",
+    "type": "link out",
+    "name": "コメント保存の応答を返す",
+    "links": [],
+    "x": 1055,
+    "y": 900,
+    "wires": [],
+    "mode": "link",
+    "g": "db07d5abf60a4d49"
+  },
+  {
+    "id": "994ab0da6d984d74",
+    "type": "catch",
+    "name": "コメント保存のエラー",
+    "x": 390,
+    "y": 950,
+    "uncaught": false,
+    "wires": [
+      [
+        "59c7c72f27144f26"
+      ]
+    ],
+    "scope": "group",
+    "g": "db07d5abf60a4d49"
+  },
+  {
+    "id": "59c7c72f27144f26",
+    "type": "function",
+    "name": "エラーを返す",
+    "func": "msg.statusCode = 500;\nmsg.headers = { \"Content-Type\": \"text/plain; charset=utf-8\" };\nmsg.payload = \"レポートを処理できませんでした。MySQLの接続設定を確認してください。\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 640,
+    "y": 950,
+    "wires": [
+      [
+        "ef3c4ecc38f04308"
+      ]
+    ],
+    "g": "db07d5abf60a4d49"
+  }
+]

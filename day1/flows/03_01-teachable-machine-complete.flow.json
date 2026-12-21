@@ -1,0 +1,110 @@
+[
+  {
+    "id": "da10604000000000",
+    "type": "tab",
+    "label": "Teachable Machine 色判定",
+    "disabled": false,
+    "info": "学習したモデルのURLを「Teachable Machineで判定」ノードに設定してください。"
+  },
+  {
+    "id": "da10604000000001",
+    "type": "inject",
+    "z": "da10604000000000",
+    "name": "カメラで1枚撮影",
+    "props": [
+      { "p": "payload" }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 80,
+    "wires": [["da10604000000003"]]
+  },
+  {
+    "id": "da10604000000002",
+    "type": "inject",
+    "z": "da10604000000000",
+    "name": "撮影を停止",
+    "props": [
+      { "p": "payload" }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"command\":\"stop\"}",
+    "payloadType": "json",
+    "x": 140,
+    "y": 140,
+    "wires": [["da10604000000003"]]
+  },
+  {
+    "id": "da10604000000003",
+    "type": "triggerable-camera",
+    "z": "da10604000000000",
+    "name": "カメラ",
+    "interval": 3000,
+    "deviceId": "",
+    "outputFormat": "buffer",
+    "x": 340,
+    "y": 80,
+    "wires": [["da10604000000004", "da10604000000006"]]
+  },
+  {
+    "id": "da10604000000004",
+    "type": "teachable machine",
+    "z": "da10604000000000",
+    "name": "Teachable Machineで判定",
+    "mode": "online",
+    "modelUrl": "",
+    "localModel": "teachable_model",
+    "output": "all",
+    "activeThreshold": false,
+    "threshold": 80,
+    "activeMaxResults": false,
+    "maxResults": 3,
+    "passThrough": false,
+    "x": 550,
+    "y": 80,
+    "wires": [["da10604000000005"]]
+  },
+  {
+    "id": "da10604000000005",
+    "type": "debug",
+    "z": "da10604000000000",
+    "name": "Teachable Machineの判定結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 840,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "da10604000000006",
+    "type": "image",
+    "z": "da10604000000000",
+    "name": "画像をプレビュー",
+    "width": "240",
+    "data": "payload",
+    "dataType": "msg",
+    "thumbnail": false,
+    "active": true,
+    "pass": false,
+    "outputs": 0,
+    "x": 560,
+    "y": 160,
+    "wires": []
+  }
+]

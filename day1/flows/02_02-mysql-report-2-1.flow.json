@@ -1,0 +1,136 @@
+[
+  {
+    "id": "610154b582444523",
+    "type": "group",
+    "name": "レポート一覧（GET）",
+    "style": {
+      "stroke": "#4b6b8c",
+      "fill": "#e9f1f9",
+      "label": true,
+      "color": "#4b6b8c"
+    },
+    "nodes": [
+      "86acfa623b6d411b",
+      "0e285ae30be94729",
+      "0bb577de7e8a4db7",
+      "0337778e785e46c7",
+      "2d26bc116882435c",
+      "47e3426303a84271",
+      "40c345a1b4d248f4"
+    ]
+  },
+  {
+    "id": "86acfa623b6d411b",
+    "type": "http in",
+    "name": "レポート一覧を開く",
+    "x": 170,
+    "y": 650,
+    "url": "/daily-http",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "0e285ae30be94729"
+      ]
+    ],
+    "g": "610154b582444523"
+  },
+  {
+    "id": "0e285ae30be94729",
+    "type": "function",
+    "name": "一覧のSQLを用意",
+    "func": "msg.topic = `SELECT CAST(id AS CHAR) AS id, revision, comment,\n       DATE_FORMAT(DATE_ADD(start_at, INTERVAL 9 HOUR), '%m/%d %H:%i') AS period_start,\n       DATE_FORMAT(DATE_ADD(end_at, INTERVAL 9 HOUR), '%m/%d %H:%i') AS period_end,\n       COALESCE(CONCAT(ROUND(average_oven_temperature, 1), ' ℃'), '—') AS oven,\n       COALESCE(CONCAT(ROUND(average_stock_quantity), ' 個'), '—') AS stock,\n       COALESCE(CONCAT(ROUND(quality_pct, 2), ' %'), '—') AS quality,\n       COALESCE(CONCAT(FORMAT(oee_pct, 1), ' %'), '—') AS oee,\n       DATE_FORMAT(DATE_ADD('1970-01-01 09:00:00', INTERVAL FLOOR(UNIX_TIMESTAMP(created_at)) SECOND), '%m/%d %H:%i:%s') AS created,\n       DATE_FORMAT(DATE_ADD('1970-01-01 09:00:00', INTERVAL FLOOR(UNIX_TIMESTAMP(updated_at)) SECOND), '%m/%d %H:%i:%s') AS updated\nFROM daily_reports\nWHERE trainee_id = ? AND submission_key LIKE 'hourly-%'\nORDER BY start_at DESC, id DESC\nLIMIT 100`;\nmsg.payload = [String(env.get(\"TRAINEE_ID\") || \"01\")];\nmsg.saved = msg.req.query?.result === \"saved\";\nmsg.conflict = msg.req.query?.result === \"conflict\";\nmsg.headers = {\n    \"Content-Type\": \"text/html; charset=utf-8\",\n    \"Cache-Control\": \"no-store\",\n    \"Content-Security-Policy\": \"frame-ancestors 'none'\",\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 650,
+    "wires": [
+      []
+    ],
+    "g": "610154b582444523"
+  },
+  {
+    "id": "0bb577de7e8a4db7",
+    "type": "template",
+    "name": "一覧と編集フォーム",
+    "x": 890,
+    "y": 650,
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "mustache",
+    "template": "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>クリスマスケーキ製造レポート</title>\n<style>\n  body { margin: 0; background: #f6f8f6; color: #202822; font: 16px/1.6 system-ui, sans-serif; }\n  main { max-width: 1120px; padding: 32px 20px; margin: auto; }\n  h1 { margin: 0 0 12px; font-size: clamp(1.4rem, 4vw, 2rem); }\n  .table-wrap { overflow-x: auto; background: white; border: 1px solid #ced8d0; border-radius: 8px; }\n  table { width: 100%; border-collapse: collapse; }\n  caption { padding: 12px; text-align: left; color: #445248; }\n  th, td { border-top: 1px solid #dbe3dd; padding: 10px 12px; vertical-align: top; }\n  th { background: #e9f0ea; text-align: left; }\n  td { white-space: nowrap; }\n  .comment { min-width: 13rem; white-space: normal; }\n  .comment p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }\n  summary { color: #245d40; cursor: pointer; }\n  form { margin-top: .5rem; }\n  textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; }\n  button { margin-top: .4rem; padding: .4rem .75rem; background: #245d40; color: white;\n           border: 0; border-radius: 4px; font: inherit; cursor: pointer; }\n  [role=\"status\"], [role=\"alert\"] { padding: 8px 12px; background: #e6f2e9; }\n  [role=\"alert\"] { background: #fff1dd; }\n</style>\n</head>\n<body>\n<main>\n  <h1>クリスマスケーキ製造レポート</h1>\n  {{#saved}}<p role=\"status\">コメントを保存しました。</p>{{/saved}}\n  {{#conflict}}<p role=\"alert\">レポートが更新されました。最新のコメントを確認してから編集してください。</p>{{/conflict}}\n  {{^payload}}<p>レポートがありません。Node-REDで自動発行を開始し、最初の保存を待ちます。</p>{{/payload}}\n  {{#payload.0}}\n  <div class=\"table-wrap\">\n    <table>\n      <caption>時刻は日本時間です。</caption>\n      <thead><tr>\n        <th scope=\"col\">集計期間</th><th scope=\"col\">平均オーブン温度</th>\n        <th scope=\"col\">平均在庫数</th><th scope=\"col\">良品率</th><th scope=\"col\">OEE</th>\n        <th scope=\"col\">作成日時</th><th scope=\"col\">更新日時</th><th scope=\"col\">コメント</th>\n      </tr></thead>\n      <tbody>\n      {{#payload}}\n        <tr>\n          <td>{{period_start}}<br>〜 {{period_end}}</td><td>{{oven}}</td>\n          <td>{{stock}}</td><td>{{quality}}</td><td>{{oee}}</td><td>{{created}}</td><td>{{updated}}</td>\n          <td class=\"comment\">\n            {{#comment}}<p>{{comment}}</p>{{/comment}}\n            <details>\n              <summary>編集</summary>\n              <form method=\"post\" action=\"/daily-http/comment\">\n                <input type=\"hidden\" name=\"id\" value=\"{{id}}\">\n                <input type=\"hidden\" name=\"revision\" value=\"{{revision}}\">\n                <label for=\"comment-{{id}}\">コメント</label>\n                <textarea name=\"comment\" id=\"comment-{{id}}\" rows=\"3\" maxlength=\"1000\">\n{{comment}}</textarea>\n                <button type=\"submit\">保存</button>\n              </form>\n            </details>\n          </td>\n        </tr>\n      {{/payload}}\n      </tbody>\n    </table>\n  </div>\n  {{/payload.0}}\n</main>\n</body>\n</html>",
+    "output": "str",
+    "wires": [
+      [
+        "2d26bc116882435c"
+      ]
+    ],
+    "g": "610154b582444523"
+  },
+  {
+    "id": "0337778e785e46c7",
+    "type": "link in",
+    "name": "コメント保存の応答を受け取る",
+    "links": [],
+    "x": 985,
+    "y": 750,
+    "wires": [
+      [
+        "2d26bc116882435c"
+      ]
+    ],
+    "g": "610154b582444523"
+  },
+  {
+    "id": "2d26bc116882435c",
+    "type": "http response",
+    "name": "ブラウザに応答",
+    "x": 1150,
+    "y": 650,
+    "statusCode": "",
+    "headers": {},
+    "wires": [],
+    "g": "610154b582444523"
+  },
+  {
+    "id": "47e3426303a84271",
+    "type": "catch",
+    "name": "一覧表示のエラー",
+    "x": 390,
+    "y": 705,
+    "uncaught": false,
+    "wires": [
+      [
+        "40c345a1b4d248f4"
+      ]
+    ],
+    "scope": "group",
+    "g": "610154b582444523"
+  },
+  {
+    "id": "40c345a1b4d248f4",
+    "type": "function",
+    "name": "エラーを返す",
+    "func": "msg.statusCode = 500;\nmsg.headers = { \"Content-Type\": \"text/plain; charset=utf-8\" };\nmsg.payload = \"レポートを処理できませんでした。MySQLの接続設定を確認してください。\";\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 640,
+    "y": 705,
+    "wires": [
+      [
+        "2d26bc116882435c"
+      ]
+    ],
+    "g": "610154b582444523"
+  }
+]

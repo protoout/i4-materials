@@ -1,0 +1,233 @@
+[
+    {
+        "id": "fd3fdea7d2bb10c0",
+        "type": "tab",
+        "label": "フロー 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "0b2be88cbda64bf1",
+        "type": "inject",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "200°Cを送る",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "200",
+        "payloadType": "num",
+        "x": 390,
+        "y": 220,
+        "wires": [
+            [
+                "34536fde5023d71b"
+            ]
+        ]
+    },
+    {
+        "id": "34536fde5023d71b",
+        "type": "function",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "疑似データを作る",
+        "func": "msg.payload = {value: Number(msg.payload), source: \"synthetic\", signal: \"temperature\", recorded_at: new Date().toISOString()};\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 590,
+        "y": 240,
+        "wires": [
+            [
+                "addca24e5eb61dcc",
+                "ba357bb0e41937ad"
+            ]
+        ]
+    },
+    {
+        "id": "addca24e5eb61dcc",
+        "type": "debug",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "送る値と時刻",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 820,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "ba357bb0e41937ad",
+        "type": "function",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "InfluxDB用に整形",
+        "func": "const traineeId = \"01\";\nconst sample = msg.payload ?? {};\nconst timestamp = Date.parse(sample.recorded_at);\nif (!Number.isFinite(sample.value) || !Number.isFinite(timestamp)) { node.error(\"数値と記録時刻を確認してください\", msg); return null; }\nconst field = sample.signal === \"temperature\" ? \"temperature\" : \"value\";\nconst fields = { [field]: sample.value };\nif (typeof sample.label === \"string\") { fields.label = sample.label; }\nmsg.measurement = \"sensor_data\";\nmsg.payload = { timestamp, fields, tags: { trainee_id: traineeId, sensor_id: sample.signal, source: sample.source } };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 830,
+        "y": 240,
+        "wires": [
+            [
+                "dda035ed9836bbe1"
+            ]
+        ]
+    },
+    {
+        "id": "dda035ed9836bbe1",
+        "type": "influxdb3-write",
+        "z": "fd3fdea7d2bb10c0",
+        "influxdb": "7a976928e4af567b",
+        "name": "InfluxDBへ書き込む",
+        "measurement": "",
+        "database": "",
+        "allowPartialWrites": false,
+        "noSync": false,
+        "x": 1050,
+        "y": 240,
+        "wires": [
+            [
+                "42dbe242f967eff3"
+            ]
+        ]
+    },
+    {
+        "id": "42dbe242f967eff3",
+        "type": "debug",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "書き込み後のメッセージ",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1290,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "ca486ea2f55349ef",
+        "type": "inject",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "180°Cを送る",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "180",
+        "payloadType": "str",
+        "x": 370,
+        "y": 300,
+        "wires": [
+            [
+                "34536fde5023d71b"
+            ]
+        ]
+    },
+    {
+        "id": "7390b484debfbc77",
+        "type": "inject",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "温度データの読み込み確認",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 630,
+        "y": 360,
+        "wires": [
+            [
+                "cd86fcb1e0a0cef7"
+            ]
+        ]
+    },
+    {
+        "id": "cd86fcb1e0a0cef7",
+        "type": "influxdb3-read",
+        "z": "fd3fdea7d2bb10c0",
+        "host": "",
+        "token": "",
+        "database": "",
+        "query": "SELECT time, temperature FROM sensor_data WHERE trainee_id = '01'   AND sensor_id = 'temperature'   AND source = 'synthetic'   AND time >= now() - INTERVAL '5 minutes' ORDER BY time ASC",
+        "x": 880,
+        "y": 360,
+        "wires": [
+            [
+                "198fc59747a9e888"
+            ]
+        ]
+    },
+    {
+        "id": "198fc59747a9e888",
+        "type": "debug",
+        "z": "fd3fdea7d2bb10c0",
+        "name": "debug1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1080,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "7a976928e4af567b",
+        "type": "influxdb3-config",
+        "name": "InfluxDB 3 Core",
+        "host": "",
+        "database": "",
+        "tlsRejectUnauthorized": true,
+        "caCertPath": ""
+    },
+    {
+        "id": "4bd5d21b7c14169e",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb3": "1.1.1",
+            "node-red-contrib-influxdb3-read": "1.0.2"
+        }
+    }
+]

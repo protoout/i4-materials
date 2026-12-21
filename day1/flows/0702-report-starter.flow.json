@@ -1,0 +1,189 @@
+[
+  {
+    "id": "da11000000000001",
+    "type": "tab",
+    "label": "0702 レポート発行",
+    "disabled": false,
+    "info": "疑似データを5秒ごとに生成し、InfluxDBに保存します。開始・停止はNode-REDのボタンで行います。",
+    "env": [
+      {
+        "name": "TRAINEE_ID",
+        "value": "01",
+        "type": "str"
+      }
+    ]
+  },
+  {
+    "id": "da11000000000030",
+    "type": "group",
+    "z": "da11000000000001",
+    "name": "疑似データの生成と保存",
+    "style": {
+      "stroke": "#547969",
+      "fill": "#eaf2ed",
+      "label": true,
+      "color": "#547969"
+    },
+    "nodes": [
+      "da11000000000020",
+      "da11000000000028",
+      "da11000000000029",
+      "da1100000000002a",
+      "da11000000000021",
+      "da11000000000023",
+      "da11000000000024"
+    ]
+  },
+  {
+    "id": "da11000000000020",
+    "type": "comment",
+    "z": "da11000000000001",
+    "name": "5秒ごとに測定、5分ごとにレポート発行",
+    "info": "「疑似データを作る」で5秒ごとの温度・在庫・生産数などを作ります。在庫数は良品の生産数と販売数に連動します。一部の低温回で不良品が発生します。",
+    "x": 440,
+    "y": 100,
+    "wires": [],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000028",
+    "type": "inject",
+    "z": "da11000000000001",
+    "name": "開始",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.5,
+    "topic": "start",
+    "payload": "",
+    "payloadType": "str",
+    "x": 155,
+    "y": 100,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000029",
+    "type": "inject",
+    "z": "da11000000000001",
+    "name": "停止",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.5,
+    "topic": "stop",
+    "payload": "",
+    "payloadType": "str",
+    "x": 155,
+    "y": 160,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da1100000000002a",
+    "type": "inject",
+    "z": "da11000000000001",
+    "name": "1秒ごとに時刻を確認",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "1",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.5,
+    "topic": "tick",
+    "payload": "",
+    "payloadType": "str",
+    "x": 155,
+    "y": 220,
+    "wires": [
+      [
+        "da11000000000021"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000021",
+    "type": "function",
+    "z": "da11000000000001",
+    "name": "疑似データ生成と発行タイマー",
+    "func": "const sampleInterval = 5000;\nconst millisecondsPerMinute = 60000;\nconst reportReadTimeout = 10000;\nconst now = Date.now();\nlet schedule = flow.get(\"hourlySchedule\") ?? { running: false };\nconst configuredMinutes = flow.get(\"reportIntervalMinutes\");\nconst settings = {\n    intervalMinutes: configuredMinutes ?? 5,\n    cycleSeconds: 0.5,\n    targetQuality: 99.8,\n};\n\nif (msg.topic === \"report-interval\") {\n    const minutes = msg.payload;\n    const interval = minutes * millisecondsPerMinute;\n    if (schedule.running) {\n        node.warn(\"発行間隔を変えるには停止してください。\");\n        return null;\n    }\n    if (!Number.isSafeInteger(minutes) || minutes < 1 || !Number.isFinite(new Date(now + interval).getTime())) {\n        node.warn(\"発行間隔は1分以上の整数で指定してください。\");\n        return null;\n    }\n    flow.set(\"reportIntervalMinutes\", minutes);\n    node.status({ fill: \"blue\", shape: \"ring\", text: minutes + \"分ごとに発行\" });\n    return null;\n}\n\nif (msg.topic === \"start\" && !schedule.running) {\n    const reportInterval = settings.intervalMinutes * millisecondsPerMinute;\n    schedule = {\n        running: true, startedAt: now, nextSampleAt: now,\n        reportInterval,\n        nextReportEnd: configuredMinutes != null || env.get(\"REPORTS_ENABLED\") === true\n            ? now + reportInterval : null,\n        settings,\n        sequence: 0, pending: null,\n    };\n    flow.set(\"hourlySchedule\", schedule);\n    node.status({ fill: \"green\", shape: \"dot\", text: \"測定中\" });\n    return null;\n}\n\nif (msg.topic === \"stop\") {\n    schedule.running = false;\n    schedule.pending = null;\n    delete schedule.readDeadline;\n    flow.set(\"hourlySchedule\", schedule);\n    node.status({ fill: \"grey\", shape: \"ring\", text: \"停止中\" });\n    return null;\n}\n\nif (!schedule.running) return null;\n\nconst job = msg.hourlyJob;\nif (job) {\n    if (job.runId !== schedule.startedAt) return null;\n    if (msg.error && (job.sequence === schedule.pending || job.phase === \"save\")) {\n        schedule.pending = null;\n        delete schedule.readDeadline;\n        schedule.running = false;\n        flow.set(\"hourlySchedule\", schedule);\n        node.status({ fill: \"red\", shape: \"ring\", text: \"エラーで停止\" });\n        return null;\n    }\n    if (job.phase === \"sample\" && job.sequence === schedule.pending) {\n        schedule.pending = null;\n        schedule.nextSampleAt = job.through;\n        schedule.simulation = job.simulation;\n        flow.set(\"hourlySchedule\", schedule);\n    }\n    return null;\n}\n\nif (msg.topic !== \"tick\") return null;\nif (schedule.readDeadline != null && now >= schedule.readDeadline) {\n    schedule.pending = null;\n    delete schedule.readDeadline;\n    schedule.running = false;\n    flow.set(\"hourlySchedule\", schedule);\n    node.status({ fill: \"red\", shape: \"ring\", text: \"InfluxDB応答なし\" });\n    node.warn(\"InfluxDBから応答がありません。接続先を確認してください。\");\n    return null;\n}\nif (schedule.pending !== null) return null;\n\nconst nextJob = { runId: schedule.startedAt, sequence: schedule.sequence + 1 };\nconst through = schedule.nextReportEnd == null ? now : Math.min(now, schedule.nextReportEnd - 1);\nif (schedule.nextSampleAt <= through) {\n    nextJob.phase = \"sample\";\n    const active = schedule.settings ?? settings;\n    schedule.sequence = schedule.pending = nextJob.sequence;\n    flow.set(\"hourlySchedule\", schedule);\n    msg.hourlyJob = nextJob;\n    const batch = createSampleBatch(nextJob, {\n        from: schedule.nextSampleAt,\n        through,\n        windowStart: schedule.nextReportEnd == null ? schedule.startedAt : schedule.nextReportEnd - schedule.reportInterval,\n        normalWaste: active.targetQuality == null ? active.normalWaste : 100 - active.targetQuality,\n        state: schedule.simulation,\n    });\n    return [batch, null];\n}\n\nif (schedule.nextReportEnd != null && now >= schedule.nextReportEnd) {\n    nextJob.phase = \"report\";\n    nextJob.start = schedule.nextReportEnd - schedule.reportInterval;\n    nextJob.end = schedule.nextReportEnd;\n    nextJob.cycleSeconds = (schedule.settings ?? settings).cycleSeconds;\n    schedule.sequence = schedule.pending = nextJob.sequence;\n    schedule.readDeadline = now + reportReadTimeout;\n    flow.set(\"hourlySchedule\", schedule);\n    return [null, { hourlyJob: nextJob }];\n}\nreturn null;\n\nfunction createSampleBatch(job, { from, through, windowStart, normalWaste, state }) {\n    const traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\");\n    const coldEventIntervalSeconds = 300;\n    const coldEventStartOffset = coldEventIntervalSeconds / 2;\n    const coldEventDuration = 15;\n    const coldEventsPerDefect = 5;\n    const normalProductionPerSecond = 1.83;\n    const coldProductionPerSecond = 1.63;\n    const stopCycleSamples = 12;\n    const normalGoodPerSample = (sampleInterval / 1000) *\n        normalProductionPerSecond * (1 - 1 / stopCycleSamples) * (1 - normalWaste / 100);\n    const averageDemand = normalGoodPerSample * 0.99;\n    const quietSaleChance = 0.04;\n    const salesSeed = (job.runId ^ 0x9e3779b9) >>> 0;\n    const simulation = state ? { ...state } : {\n        stock: 50, unitCarry: 0, normalRejectCarry: 0, lastDefectEvent: null,\n        recent: [],\n        temperatureRandom: job.runId >>> 0,\n        salesRandom: salesSeed,\n    };\n\n    function advanceRandom(seed) {\n        return (Math.imul(seed, 1664525) + 1013904223) >>> 0;\n    }\n\n    if (from === windowStart) {\n        // Round the usual reject count down within each report to respect its target rate.\n        simulation.unitCarry = 0;\n        simulation.normalRejectCarry = 0;\n    }\n\n    const points = [];\n    let timestamp = from;\n    for (; timestamp <= through; timestamp += sampleInterval) {\n        const elapsed = (timestamp - job.runId) / 1000;\n        const index = (timestamp - job.runId) / sampleInterval;\n        const phase = elapsed % coldEventIntervalSeconds;\n        const isCold = phase >= coldEventStartOffset && phase < coldEventStartOffset + coldEventDuration;\n        const nominalTemperature = isCold ? 180 : 200;\n        // The timer confirms this state only after InfluxDB saves the samples.\n        simulation.temperatureRandom = advanceRandom(simulation.temperatureRandom ?? job.runId);\n        const temperatureVariation = (simulation.temperatureRandom / 2 ** 32 - 0.5) * 0.4;\n\n        const runSeconds = index % stopCycleSamples === 9 ? 0 : sampleInterval / 1000;\n        const productionPerSecond = isCold ? coldProductionPerSecond : normalProductionPerSecond;\n        const units = simulation.unitCarry + runSeconds * productionPerSecond;\n        const total = Math.floor(units);\n        simulation.unitCarry = units - total;\n        const normalRejects = simulation.normalRejectCarry + total * normalWaste / 100;\n        const normalRejected = Math.floor(normalRejects);\n        simulation.normalRejectCarry = normalRejects - normalRejected;\n        // Make the first cold event visible in the exercise, then repeat every fifth event.\n        const coldEvent = Math.floor(elapsed / coldEventIntervalSeconds);\n        const coldDefect = isCold && coldEvent % coldEventsPerDefect === 0 &&\n            total > 0 && simulation.lastDefectEvent !== coldEvent;\n        const rejected = coldDefect ? Math.max(1, normalRejected) : normalRejected;\n        if (coldDefect) simulation.lastDefectEvent = coldEvent;\n        simulation.salesRandom = advanceRandom(simulation.salesRandom ?? salesSeed);\n        const market = simulation.salesRandom / 2 ** 32;\n        const activeSaleChance = 1 - quietSaleChance;\n        const demandWithVariation = market < quietSaleChance ? 0 : averageDemand *\n            (0.8 + 0.4 * (market - quietSaleChance) / activeSaleChance) / activeSaleChance;\n        // Round probabilistically so small per-sample demand keeps the intended average.\n        simulation.salesRandom = advanceRandom(simulation.salesRandom);\n        const demand = Math.floor(demandWithVariation + simulation.salesRandom / 2 ** 32);\n        const availableStock = simulation.stock + total - rejected;\n        const sold = Math.min(demand, availableStock);\n        simulation.stock = availableStock - sold;\n        simulation.recent = [...simulation.recent.slice(-2), { total, rejected }];\n        const recent = simulation.recent.reduce((sum, sample) => ({\n            total: sum.total + sample.total, rejected: sum.rejected + sample.rejected,\n        }), { total: 0, rejected: 0 });\n\n        const readings = {\n            stock_quantity: simulation.stock,\n            oven_temperature: Math.round((nominalTemperature + temperatureVariation) * 100) / 100,\n            waste_rate: recent.total > 0 ? (recent.rejected / recent.total) * 100 : 0,\n            run_seconds: runSeconds,\n            production_count: total,\n            reject_count: rejected,\n        };\n        for (const [sensorId, value] of Object.entries(readings)) {\n            points.push({\n                timestamp, fields: { value },\n                tags: { trainee_id: traineeId, sensor_id: sensorId, source: \"hourly-synthetic\" },\n            });\n        }\n    }\n    return {\n        hourlyJob: { ...job, through: timestamp, simulation },\n        measurement: \"sensor_data\",\n        payload: points,\n    };\n}",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 440,
+    "y": 160,
+    "wires": [
+      [
+        "da11000000000023"
+      ],
+      []
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000023",
+    "type": "influxdb3-write",
+    "z": "da11000000000001",
+    "name": "疑似データをInfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 735,
+    "y": 160,
+    "wires": [
+      [
+        "da11000000000021",
+        "da11000000000024"
+      ]
+    ],
+    "g": "da11000000000030"
+  },
+  {
+    "id": "da11000000000024",
+    "type": "debug",
+    "z": "da11000000000001",
+    "name": "測定データの書き込み結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1010,
+    "y": 160,
+    "wires": [],
+    "g": "da11000000000030"
+  }
+]

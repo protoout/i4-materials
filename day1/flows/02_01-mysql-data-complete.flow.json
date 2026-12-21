@@ -1,0 +1,286 @@
+[
+  {
+    "id": "e0c44f5d0f504631",
+    "type": "tab",
+    "label": "レポート発行",
+    "disabled": false,
+    "info": "測定データを5秒ごとにInfluxDBに保存し、別のInjectで1分ごとに製造レポートをMySQLに保存します。InfluxDBの接続とMySQLの接続を設定してデプロイすると、それぞれが動きます。",
+    "env": [
+      {
+        "name": "TRAINEE_ID",
+        "value": "01",
+        "type": "str"
+      }
+    ]
+  },
+  {
+    "id": "df7786ad847b4328",
+    "type": "MySQLdatabase",
+    "name": "",
+    "host": "localhost",
+    "port": "3306",
+    "db": "iot_db",
+    "tz": "Z",
+    "charset": "UTF8MB4"
+  },
+  {
+    "id": "79e81b1e6d944752",
+    "type": "group",
+    "name": "疑似データの生成と保存",
+    "style": {
+      "stroke": "#547969",
+      "fill": "#eaf2ed",
+      "label": true,
+      "color": "#547969"
+    },
+    "nodes": [
+      "361c5fa70daa4b5d",
+      "0997e51625594ed9",
+      "863d63ef60a340cf",
+      "67b5ef6be45d4665"
+    ],
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "361c5fa70daa4b5d",
+    "type": "inject",
+    "name": "5秒ごとに測定する",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "5",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 170,
+    "y": 150,
+    "wires": [
+      [
+        "0997e51625594ed9"
+      ]
+    ],
+    "g": "79e81b1e6d944752",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "0997e51625594ed9",
+    "type": "function",
+    "name": "疑似データを1回分つくる",
+    "func": "const sampleInterval = 5000;\nconst timestamp = Math.round(Number(msg.payload) / sampleInterval) * sampleInterval;\nconst previous = context.get(\"simulation\");\nif (!Number.isFinite(timestamp) || (previous && timestamp <= previous.timestamp)) return null;\n\nconst traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\");\nconst startedAt = previous?.startedAt ?? timestamp;\nconst elapsed = (timestamp - startedAt) / 1000;\nconst index = (timestamp - startedAt) / sampleInterval;\nconst normalWaste = 0.2;\nconst normalProductionPerSecond = 1.83;\nconst coldProductionPerSecond = 1.63;\nconst stopCycleSamples = 12;\nconst coldEventIntervalSeconds = 300;\nconst coldEventsPerDefect = 5;\nconst phase = elapsed % coldEventIntervalSeconds;\nconst isCold = phase >= 150 && phase < 165;\nconst simulation = previous ?? {\n    startedAt, stock: 50, unitCarry: 0, normalRejectCarry: 0,\n    lastDefectEvent: null, recent: [], temperatureRandom: startedAt >>> 0,\n    salesRandom: (startedAt ^ 0x9e3779b9) >>> 0,\n};\n\nfunction advanceRandom(seed) {\n    return (Math.imul(seed, 1664525) + 1013904223) >>> 0;\n}\n\nsimulation.temperatureRandom = advanceRandom(simulation.temperatureRandom);\nconst temperatureVariation = (simulation.temperatureRandom / 2 ** 32 - 0.5) * 0.4;\nconst nominalTemperature = isCold ? 180 : 200;\n\nconst runSeconds = index % stopCycleSamples === 9 ? 0 : sampleInterval / 1000;\nconst productionPerSecond = isCold ? coldProductionPerSecond : normalProductionPerSecond;\nconst units = simulation.unitCarry + runSeconds * productionPerSecond;\nconst total = Math.floor(units);\nsimulation.unitCarry = units - total;\n\nconst normalRejects = simulation.normalRejectCarry + total * normalWaste / 100;\nconst normalRejected = Math.floor(normalRejects);\nsimulation.normalRejectCarry = normalRejects - normalRejected;\nconst coldEvent = Math.floor(elapsed / coldEventIntervalSeconds);\nconst coldDefect = isCold && coldEvent % coldEventsPerDefect === 0 &&\n    total > 0 && simulation.lastDefectEvent !== coldEvent;\nconst rejected = coldDefect ? Math.max(1, normalRejected) : normalRejected;\nif (coldDefect) simulation.lastDefectEvent = coldEvent;\n\nconst averageDemand = (sampleInterval / 1000) * normalProductionPerSecond *\n    (1 - 1 / stopCycleSamples) * (1 - normalWaste / 100) * 0.99;\nconst quietSaleChance = 0.04;\nsimulation.salesRandom = advanceRandom(simulation.salesRandom);\nconst market = simulation.salesRandom / 2 ** 32;\nconst activeSaleChance = 1 - quietSaleChance;\nconst demandWithVariation = market < quietSaleChance ? 0 : averageDemand *\n    (0.8 + 0.4 * (market - quietSaleChance) / activeSaleChance) / activeSaleChance;\nsimulation.salesRandom = advanceRandom(simulation.salesRandom);\nconst demand = Math.floor(demandWithVariation + simulation.salesRandom / 2 ** 32);\nconst availableStock = simulation.stock + total - rejected;\nsimulation.stock = availableStock - Math.min(demand, availableStock);\n\nsimulation.recent = [...simulation.recent.slice(-2), { total, rejected }];\nconst recent = simulation.recent.reduce((sum, sample) => ({\n    total: sum.total + sample.total,\n    rejected: sum.rejected + sample.rejected,\n}), { total: 0, rejected: 0 });\nsimulation.timestamp = timestamp;\ncontext.set(\"simulation\", simulation);\n\nconst readings = {\n    stock_quantity: simulation.stock,\n    oven_temperature: Math.round((nominalTemperature + temperatureVariation) * 100) / 100,\n    waste_rate: recent.total > 0 ? recent.rejected / recent.total * 100 : 0,\n    run_seconds: runSeconds,\n    production_count: total,\n    reject_count: rejected,\n};\nmsg.measurement = \"sensor_data\";\nmsg.payload = Object.entries(readings).map(([sensorId, value]) => ({\n    timestamp, fields: { value },\n    tags: { trainee_id: traineeId, sensor_id: sensorId, source: \"hourly-synthetic\" },\n}));\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 445,
+    "y": 150,
+    "wires": [
+      [
+        "863d63ef60a340cf"
+      ]
+    ],
+    "g": "79e81b1e6d944752",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "863d63ef60a340cf",
+    "type": "influxdb3-write",
+    "name": "疑似データをInfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 730,
+    "y": 150,
+    "wires": [
+      [
+        "67b5ef6be45d4665"
+      ]
+    ],
+    "g": "79e81b1e6d944752",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "67b5ef6be45d4665",
+    "type": "debug",
+    "name": "測定データの書き込み結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1050,
+    "y": 150,
+    "wires": [],
+    "g": "79e81b1e6d944752",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "d9142082179c4d1c",
+    "type": "group",
+    "name": "製造レポートの集計と保存",
+    "style": {
+      "stroke": "#6a6491",
+      "fill": "#f0eef8",
+      "label": true,
+      "color": "#6a6491"
+    },
+    "nodes": [
+      "0d9218a91aa04958",
+      "74b5f4ad6cca4d32",
+      "a00403f6e0a045a4",
+      "48de9dde87604dc6",
+      "cd09ed97779a47f0",
+      "9deffb44c6a94753",
+      "39242f15d91a4c62"
+    ],
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "0d9218a91aa04958",
+    "type": "inject",
+    "name": "1分ごとにレポートを発行",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "60",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "1",
+    "payloadType": "num",
+    "x": 165,
+    "y": 320,
+    "wires": [
+      [
+        "74b5f4ad6cca4d32"
+      ]
+    ],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "74b5f4ad6cca4d32",
+    "type": "function",
+    "name": "集計期間をSQLにする",
+    "func": "const intervalMs = Number(msg.payload) * 60000;\nif (!Number.isSafeInteger(intervalMs) || intervalMs < 60000 || intervalMs % 60000 !== 0) {\n    node.warn(\"集計時間は1分以上の整数で指定してください。\");\n    return null;\n}\n\n// Read the most recent finished window after allowing time for its last write.\nconst endAt = Math.floor((Date.now() - 5000) / intervalMs) * intervalMs;\nmsg.reportWindow = { start: endAt - intervalMs, end: endAt };\n\nconst traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\").replace(/'/g, \"''\");\nconst start = new Date(msg.reportWindow.start).toISOString();\nconst end = new Date(msg.reportWindow.end).toISOString();\nmsg.query = `SELECT sensor_id, AVG(\"value\") AS average_value, SUM(\"value\") AS total_value,\n    COUNT(\"value\") AS sample_count\n    FROM sensor_data\n    WHERE trainee_id = '${traineeId}' AND source = 'hourly-synthetic'\n      AND sensor_id IN ('stock_quantity', 'oven_temperature', 'run_seconds', 'production_count', 'reject_count')\n      AND \"value\" IS NOT NULL AND time >= to_timestamp('${start}') AND time < to_timestamp('${end}')\n    GROUP BY sensor_id`;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 415,
+    "y": 320,
+    "wires": [
+      [
+        "a00403f6e0a045a4"
+      ]
+    ],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "a00403f6e0a045a4",
+    "type": "influxdb3-read",
+    "host": "",
+    "token": "",
+    "database": "",
+    "query": "",
+    "x": 650,
+    "y": 320,
+    "wires": [
+      [
+        "48de9dde87604dc6",
+        "39242f15d91a4c62"
+      ]
+    ],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "48de9dde87604dc6",
+    "type": "function",
+    "name": "レポートの集計値をまとめる",
+    "func": "const job = msg.reportWindow;\nif (!job) return null;\n\nconst sensors = [\"stock_quantity\", \"oven_temperature\", \"run_seconds\", \"production_count\", \"reject_count\"];\nconst expectedCount = (job.end - job.start) / 5000;\nconst stats = Object.fromEntries((Array.isArray(msg.payload) ? msg.payload : []).map(row => [row.sensor_id, row]));\nif (sensors.some(sensorId => !Number.isFinite(stats[sensorId]?.average_value) ||\n        !Number.isFinite(stats[sensorId].total_value) ||\n        Number(stats[sensorId].sample_count) !== expectedCount)) {\n    node.warn(\"集計に必要な測定値がそろっていません。次の期間を待ってください。\");\n    return null;\n}\n\nconst idealCycleSeconds = 0.5;\nconst total = stats.production_count.total_value;\nconst rejected = stats.reject_count.total_value;\nconst wastePercent = total > 0 ? (rejected / total) * 100 : null;\nconst utc = time => new Date(time).toISOString().slice(0, -1).replace(\"T\", \" \");\nmsg.topic = \"INSERT INTO daily_reports (trainee_id, start_at, end_at, average_stock_quantity, \" +\n    \"average_oven_temperature, average_waste_rate, planned_seconds, run_seconds, ideal_cycle_seconds, \" +\n    \"total_count, reject_count, comment, submission_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \" +\n    \"ON DUPLICATE KEY UPDATE id = id\";\nmsg.payload = [\n    String(env.get(\"TRAINEE_ID\") ?? \"01\"), utc(job.start), utc(job.end),\n    stats.stock_quantity.average_value, stats.oven_temperature.average_value, wastePercent,\n    (job.end - job.start) / 1000, stats.run_seconds.total_value, idealCycleSeconds, total, rejected,\n    \"\", \"hourly-\" + job.start,\n];\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 875,
+    "y": 320,
+    "wires": [
+      [
+        "cd09ed97779a47f0"
+      ]
+    ],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "cd09ed97779a47f0",
+    "type": "mysql",
+    "mydb": "df7786ad847b4328",
+    "name": "MySQLにレポートを保存",
+    "x": 1140,
+    "y": 320,
+    "wires": [
+      [
+        "9deffb44c6a94753"
+      ]
+    ],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "9deffb44c6a94753",
+    "type": "debug",
+    "name": "MySQLの保存結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload.affectedRows",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1390,
+    "y": 320,
+    "wires": [],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  },
+  {
+    "id": "39242f15d91a4c62",
+    "type": "debug",
+    "name": "InfluxDBの集計結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 875,
+    "y": 395,
+    "wires": [],
+    "g": "d9142082179c4d1c",
+    "z": "e0c44f5d0f504631"
+  }
+]

@@ -1,0 +1,60 @@
+[
+  {
+    "id": "da10503000000000",
+    "type": "tab",
+    "label": "センサーデータをSubscribe",
+    "disabled": false,
+    "info": "講師がPublishする疑似データやマイコンの計測値を受け取ります。"
+  },
+  {
+    "id": "da10503000000001",
+    "type": "mqtt in",
+    "z": "da10503000000000",
+    "name": "センサーデータをSubscribe",
+    "x": 210,
+    "y": 120,
+    "topic": "training/environment/+/+",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "da10503000000003",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "wires": [
+      [
+        "da10503000000002"
+      ]
+    ]
+  },
+  {
+    "id": "da10503000000002",
+    "type": "debug",
+    "z": "da10503000000000",
+    "name": "Subscribeの結果（トピックと計測値）",
+    "x": 500,
+    "y": 120,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "da10503000000003",
+    "type": "mqtt-broker",
+    "name": "Mosquitto（localhost）",
+    "broker": "localhost",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  }
+]

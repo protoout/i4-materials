@@ -1,0 +1,156 @@
+[
+  {
+    "id": "da10603100000001",
+    "type": "function",
+    "z": "da10603100000000",
+    "name": "保存用の判定結果を作る",
+    "func": "const questionId = \"inspection\";\nconst answer = msg.payload?.answers?.[questionId];\nif (!(msg.statusCode >= 200 && msg.statusCode < 300) || !answer) {\n    return null;\n}\n\nlet value;\nlet isOk;\nswitch (answer.type) {\n    case \"noul\":\n        value = answer.noul;\n        isOk = value >= 0.5;\n        break;\n\n    case \"choice\": {\n        const okChoice = \"red\";\n        value = answer.probabilities?.[answer.choice];\n        isOk = answer.choice === okChoice;\n        break;\n    }\n\n    case \"score\": {\n        const okLevel = \"0\";\n        const probabilities = answer.probabilities ?? {};\n        const okProbability = probabilities[okLevel];\n        if (!Number.isFinite(okProbability)) return null;\n\n        value = answer.score;\n        isOk = Object.entries(probabilities).every(\n            ([level, probability]) => level === okLevel || okProbability > probability\n        );\n        break;\n    }\n\n    default:\n        return null;\n}\n\nif (!Number.isFinite(value)) return null;\n\nreturn {\n    payload: {\n        value,\n        label: isOk ? \"はい\" : \"いいえ\",\n        source: \"image\",\n        signal: \"image-decision\",\n        recorded_at: new Date().toISOString()\n    }\n};",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 460,
+    "y": 120,
+    "wires": [
+      [
+        "da10603100000004"
+      ]
+    ]
+  },
+  {
+    "id": "da10603100000002",
+    "type": "inject",
+    "z": "da10603100000000",
+    "name": "APIなしで判定サンプルを送る",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "",
+    "payloadType": "date",
+    "x": 220,
+    "y": 230,
+    "wires": [
+      [
+        "da10603100000003"
+      ]
+    ]
+  },
+  {
+    "id": "da10603100000003",
+    "type": "function",
+    "z": "da10603100000000",
+    "name": "判定サンプルを用意する",
+    "func": "msg.payload = {\n    value: 0.95,\n    label: \"はい\",\n    source: \"image-sample\",\n    signal: \"image-decision\",\n    recorded_at: new Date().toISOString()\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 460,
+    "y": 230,
+    "wires": [
+      [
+        "da10603100000004"
+      ]
+    ]
+  },
+  {
+    "id": "da10603100000004",
+    "type": "function",
+    "z": "da10603100000000",
+    "name": "InfluxDB用に整形",
+    "func": "const traineeId = \"01\"; // 共有DBでは自分の受講者番号に変更\nconst sample = msg.payload ?? {};\nconst timestamp = Date.parse(sample.recorded_at);\n\nif (!Number.isFinite(sample.value) || !Number.isFinite(timestamp)) {\n    node.error(\"数値と記録時刻を確認してください\", msg);\n    return null;\n}\n\nconst field = sample.signal === \"temperature\" ? \"temperature\" : \"value\";\nconst fields = { [field]: sample.value };\nif (typeof sample.label === \"string\") {\n    fields.label = sample.label;\n}\n\nmsg.measurement = \"sensor_data\";\nmsg.payload = {\n    timestamp,\n    fields,\n    tags: {\n        trainee_id: traineeId,\n        sensor_id: sample.signal,\n        source: sample.source\n    }\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 730,
+    "y": 120,
+    "wires": [
+      [
+        "da10603100000005"
+      ]
+    ]
+  },
+  {
+    "id": "da10603100000005",
+    "type": "influxdb3-write",
+    "z": "da10603100000000",
+    "name": "InfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 970,
+    "y": 120,
+    "wires": [
+      [
+        "da10603100000006"
+      ]
+    ]
+  },
+  {
+    "id": "da10603100000006",
+    "type": "debug",
+    "z": "da10603100000000",
+    "name": "書き込み後のメッセージ",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1240,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "da10603100000007",
+    "type": "catch",
+    "z": "da10603100000000",
+    "name": "書き込みエラー",
+    "scope": [
+      "da10603100000004",
+      "da10603100000005"
+    ],
+    "uncaught": false,
+    "x": 730,
+    "y": 230,
+    "wires": [
+      [
+        "da10603100000008"
+      ]
+    ]
+  },
+  {
+    "id": "da10603100000008",
+    "type": "debug",
+    "z": "da10603100000000",
+    "name": "エラー内容",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 970,
+    "y": 230,
+    "wires": []
+  }
+]

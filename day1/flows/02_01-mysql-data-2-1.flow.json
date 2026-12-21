@@ -1,0 +1,99 @@
+[
+  {
+    "id": "2e8b57a5a95347fe",
+    "type": "group",
+    "name": "疑似データの生成と保存",
+    "style": {
+      "stroke": "#547969",
+      "fill": "#eaf2ed",
+      "label": true,
+      "color": "#547969"
+    },
+    "nodes": [
+      "f3de866d4d194f83",
+      "3cbf7409c62d44cc",
+      "45c9e32c313b4806",
+      "2bfd6042b51f4cdc"
+    ]
+  },
+  {
+    "id": "f3de866d4d194f83",
+    "type": "inject",
+    "name": "5秒ごとに測定する",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "5",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 170,
+    "y": 150,
+    "wires": [
+      [
+        "3cbf7409c62d44cc"
+      ]
+    ],
+    "g": "2e8b57a5a95347fe"
+  },
+  {
+    "id": "3cbf7409c62d44cc",
+    "type": "function",
+    "name": "疑似データを1回分つくる",
+    "func": "const sampleInterval = 5000;\nconst timestamp = Math.round(Number(msg.payload) / sampleInterval) * sampleInterval;\nconst previous = context.get(\"simulation\");\nif (!Number.isFinite(timestamp) || (previous && timestamp <= previous.timestamp)) return null;\n\nconst traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\");\nconst startedAt = previous?.startedAt ?? timestamp;\nconst elapsed = (timestamp - startedAt) / 1000;\nconst index = (timestamp - startedAt) / sampleInterval;\nconst normalWaste = 0.2;\nconst normalProductionPerSecond = 1.83;\nconst coldProductionPerSecond = 1.63;\nconst stopCycleSamples = 12;\nconst coldEventIntervalSeconds = 300;\nconst coldEventsPerDefect = 5;\nconst phase = elapsed % coldEventIntervalSeconds;\nconst isCold = phase >= 150 && phase < 165;\nconst simulation = previous ?? {\n    startedAt, stock: 50, unitCarry: 0, normalRejectCarry: 0,\n    lastDefectEvent: null, recent: [], temperatureRandom: startedAt >>> 0,\n    salesRandom: (startedAt ^ 0x9e3779b9) >>> 0,\n};\n\nfunction advanceRandom(seed) {\n    return (Math.imul(seed, 1664525) + 1013904223) >>> 0;\n}\n\nsimulation.temperatureRandom = advanceRandom(simulation.temperatureRandom);\nconst temperatureVariation = (simulation.temperatureRandom / 2 ** 32 - 0.5) * 0.4;\nconst nominalTemperature = isCold ? 180 : 200;\n\nconst runSeconds = index % stopCycleSamples === 9 ? 0 : sampleInterval / 1000;\nconst productionPerSecond = isCold ? coldProductionPerSecond : normalProductionPerSecond;\nconst units = simulation.unitCarry + runSeconds * productionPerSecond;\nconst total = Math.floor(units);\nsimulation.unitCarry = units - total;\n\nconst normalRejects = simulation.normalRejectCarry + total * normalWaste / 100;\nconst normalRejected = Math.floor(normalRejects);\nsimulation.normalRejectCarry = normalRejects - normalRejected;\nconst coldEvent = Math.floor(elapsed / coldEventIntervalSeconds);\nconst coldDefect = isCold && coldEvent % coldEventsPerDefect === 0 &&\n    total > 0 && simulation.lastDefectEvent !== coldEvent;\nconst rejected = coldDefect ? Math.max(1, normalRejected) : normalRejected;\nif (coldDefect) simulation.lastDefectEvent = coldEvent;\n\nconst averageDemand = (sampleInterval / 1000) * normalProductionPerSecond *\n    (1 - 1 / stopCycleSamples) * (1 - normalWaste / 100) * 0.99;\nconst quietSaleChance = 0.04;\nsimulation.salesRandom = advanceRandom(simulation.salesRandom);\nconst market = simulation.salesRandom / 2 ** 32;\nconst activeSaleChance = 1 - quietSaleChance;\nconst demandWithVariation = market < quietSaleChance ? 0 : averageDemand *\n    (0.8 + 0.4 * (market - quietSaleChance) / activeSaleChance) / activeSaleChance;\nsimulation.salesRandom = advanceRandom(simulation.salesRandom);\nconst demand = Math.floor(demandWithVariation + simulation.salesRandom / 2 ** 32);\nconst availableStock = simulation.stock + total - rejected;\nsimulation.stock = availableStock - Math.min(demand, availableStock);\n\nsimulation.recent = [...simulation.recent.slice(-2), { total, rejected }];\nconst recent = simulation.recent.reduce((sum, sample) => ({\n    total: sum.total + sample.total,\n    rejected: sum.rejected + sample.rejected,\n}), { total: 0, rejected: 0 });\nsimulation.timestamp = timestamp;\ncontext.set(\"simulation\", simulation);\n\nconst readings = {\n    stock_quantity: simulation.stock,\n    oven_temperature: Math.round((nominalTemperature + temperatureVariation) * 100) / 100,\n    waste_rate: recent.total > 0 ? recent.rejected / recent.total * 100 : 0,\n    run_seconds: runSeconds,\n    production_count: total,\n    reject_count: rejected,\n};\nmsg.measurement = \"sensor_data\";\nmsg.payload = Object.entries(readings).map(([sensorId, value]) => ({\n    timestamp, fields: { value },\n    tags: { trainee_id: traineeId, sensor_id: sensorId, source: \"hourly-synthetic\" },\n}));\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 445,
+    "y": 150,
+    "wires": [
+      [
+        "45c9e32c313b4806"
+      ]
+    ],
+    "g": "2e8b57a5a95347fe"
+  },
+  {
+    "id": "45c9e32c313b4806",
+    "type": "influxdb3-write",
+    "name": "疑似データをInfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 730,
+    "y": 150,
+    "wires": [
+      [
+        "2bfd6042b51f4cdc"
+      ]
+    ],
+    "g": "2e8b57a5a95347fe"
+  },
+  {
+    "id": "2bfd6042b51f4cdc",
+    "type": "debug",
+    "name": "測定データの書き込み結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1050,
+    "y": 150,
+    "wires": [],
+    "g": "2e8b57a5a95347fe"
+  }
+]

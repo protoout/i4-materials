@@ -1,0 +1,347 @@
+[
+  {
+    "id": "da10704000000000",
+    "type": "tab",
+    "label": "0704 Teams通知",
+    "disabled": false,
+    "info": "Read／Subscribeで受信します。DBへ保存する場合は、InfluxDB用の出力リンクで6-1の入り口を選びます。"
+  },
+  {
+    "id": "da10704000000001",
+    "type": "inject",
+    "z": "da10704000000000",
+    "name": "Browseを実行",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=0;i=85",
+    "payload": "",
+    "payloadType": "date",
+    "x": 160,
+    "y": 60,
+    "wires": [
+      [
+        "da10704000000002"
+      ]
+    ]
+  },
+  {
+    "id": "da10704000000002",
+    "type": "OpcUa-Client",
+    "z": "da10704000000000",
+    "name": "OPC UA Browse",
+    "endpoint": "da1070400000000b",
+    "action": "browse",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "x": 430,
+    "y": 60,
+    "wires": [
+      [
+        "da10704000000003"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10704000000003",
+    "type": "debug",
+    "z": "da10704000000000",
+    "name": "Browse結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 700,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "da10704000000004",
+    "type": "inject",
+    "z": "da10704000000000",
+    "name": "現在値をRead",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=2;s=X00;datatype=Boolean",
+    "payload": "",
+    "payloadType": "date",
+    "x": 160,
+    "y": 120,
+    "wires": [
+      [
+        "da10704000000005"
+      ]
+    ]
+  },
+  {
+    "id": "da10704000000005",
+    "type": "OpcUa-Client",
+    "z": "da10704000000000",
+    "name": "OPC UA Read",
+    "endpoint": "da1070400000000b",
+    "action": "read",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "x": 430,
+    "y": 120,
+    "wires": [
+      [
+        "da10704000000006"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10704000000006",
+    "type": "debug",
+    "z": "da10704000000000",
+    "name": "Readの値・品質・時刻",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "x": 720,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "da10704000000007",
+    "type": "inject",
+    "z": "da10704000000000",
+    "name": "Subscribeを開始",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "ns=2;s=X00;datatype=Boolean",
+    "payload": "500",
+    "payloadType": "num",
+    "x": 170,
+    "y": 180,
+    "wires": [
+      [
+        "da10704000000008"
+      ]
+    ]
+  },
+  {
+    "id": "da10704000000008",
+    "type": "OpcUa-Client",
+    "z": "da10704000000000",
+    "name": "OPC UA Subscribe",
+    "endpoint": "da1070400000000b",
+    "action": "subscribe",
+    "deadbandtype": "a",
+    "deadbandvalue": 0,
+    "time": 1,
+    "timeUnit": "s",
+    "certificate": "n",
+    "localfile": "",
+    "localkeyfile": "",
+    "securitymode": "None",
+    "securitypolicy": "None",
+    "useTransport": false,
+    "maxChunkCount": 1,
+    "maxMessageSize": 8192,
+    "receiveBufferSize": 8192,
+    "sendBufferSize": 8192,
+    "x": 430,
+    "y": 180,
+    "wires": [
+      [
+        "da10704000000009"
+      ],
+      [],
+      []
+    ]
+  },
+  {
+    "id": "da10704000000009",
+    "type": "function",
+    "z": "da10704000000000",
+    "name": "購読値を整形",
+    "func": "const raw = msg.payload;\nconst value = typeof raw === \"boolean\" ? Number(raw) : raw;\nif (typeof value !== \"number\" || !Number.isFinite(value)) return null;\nconst status = msg.statusCode;\nif (status != null && status.value !== 0 && !/^Good(?:\\s|$)/.test(String(status))) {\n    node.warn(\"品質がGoodでないため保存しません\");\n    return null;\n}\nconst nodeId = String(msg.topic ?? \"\").split(\";datatype=\")[0];\nif (!/^(?:ns=\\d+;)?[isgb]=/.test(nodeId)) return null;\nconst rawTime = msg.sourceTimestamp;\nconst time = typeof rawTime === \"number\" ? rawTime : Date.parse(rawTime);\nmsg.payload = {\n    value,\n    source: \"opcua-direct\",\n    signal: nodeId,\n    recorded_at: new Date(Number.isFinite(time) ? time : Date.now()).toISOString(),\n    time_origin: Number.isFinite(time) ? \"source\" : \"received\"\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 650,
+    "y": 180,
+    "wires": [
+      [
+        "da1070400000000a",
+        "da1070400000000c"
+      ]
+    ]
+  },
+  {
+    "id": "da1070400000000a",
+    "type": "debug",
+    "z": "da10704000000000",
+    "name": "購読した値・時刻",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 900,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "da1070400000000b",
+    "type": "OpcUa-Endpoint",
+    "endpoint": "opc.tcp://127.0.0.1:4840/q00ucpu/",
+    "secpol": "None",
+    "secmode": "None",
+    "none": true,
+    "login": false
+  },
+  {
+    "id": "da1070400000000c",
+    "type": "function",
+    "z": "da10704000000000",
+    "name": "条件を満たしたらTeamsへ",
+    "func": "const threshold = 0;\nconst { value, signal, recorded_at } = msg.payload;\nconst isAbove = value > threshold;\nconst wasAbove = context.get(\"wasAbove\");\ncontext.set(\"wasAbove\", isAbove);\nif (wasAbove !== false || !isAbove) return null;\n\nreturn {\n    headers: { \"Content-Type\": \"application/json\" },\n    payload: {\n        type: \"message\",\n        attachments: [{\n            contentType: \"application/vnd.microsoft.card.adaptive\",\n            contentUrl: null,\n            content: {\n                $schema: \"http://adaptivecards.io/schemas/adaptive-card.json\",\n                type: \"AdaptiveCard\",\n                version: \"1.2\",\n                body: [{\n                    type: \"TextBlock\",\n                    text: `設備通知｜${signal} がしきい値 ${threshold} を超えました（値 ${value}、時刻 ${recorded_at}）`,\n                    wrap: true\n                }]\n            }\n        }]\n    }\n};",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 715,
+    "y": 440,
+    "wires": [
+      [
+        "da1070400000000d",
+        "da1070400000000f"
+      ]
+    ]
+  },
+  {
+    "id": "da1070400000000d",
+    "type": "http request",
+    "z": "da10704000000000",
+    "name": "TeamsへPOST",
+    "method": "POST",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "d": true,
+    "x": 965,
+    "y": 415,
+    "wires": [
+      [
+        "da1070400000000e"
+      ]
+    ]
+  },
+  {
+    "id": "da1070400000000e",
+    "type": "debug",
+    "z": "da10704000000000",
+    "name": "Teamsの応答コード",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "statusCode",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1200,
+    "y": 415,
+    "wires": []
+  },
+  {
+    "id": "da1070400000000f",
+    "type": "debug",
+    "z": "da10704000000000",
+    "name": "送信する通知内容",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 975,
+    "y": 465,
+    "wires": []
+  }
+]

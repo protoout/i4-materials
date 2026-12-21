@@ -1,0 +1,135 @@
+[
+  {
+    "id": "65cf6db812b2437d",
+    "type": "group",
+    "name": "製造レポートの集計と保存",
+    "style": {
+      "stroke": "#6a6491",
+      "fill": "#f0eef8",
+      "label": true,
+      "color": "#6a6491"
+    },
+    "nodes": [
+      "5ac990fd3c60422f",
+      "80d84f13b4b844a5",
+      "f3dd3eb2bad343e1",
+      "61d00c6205554ba1",
+      "2d9c8af2bf5c45c3",
+      "02d267a249cb4e07"
+    ]
+  },
+  {
+    "id": "5ac990fd3c60422f",
+    "type": "inject",
+    "name": "1分ごとにレポートを発行",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "60",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "1",
+    "payloadType": "num",
+    "x": 165,
+    "y": 320,
+    "g": "65cf6db812b2437d",
+    "wires": [
+      [
+        "80d84f13b4b844a5"
+      ]
+    ]
+  },
+  {
+    "id": "80d84f13b4b844a5",
+    "type": "function",
+    "name": "集計期間をSQLにする",
+    "func": "const intervalMs = Number(msg.payload) * 60000;\nif (!Number.isSafeInteger(intervalMs) || intervalMs < 60000 || intervalMs % 60000 !== 0) {\n    node.warn(\"集計時間は1分以上の整数で指定してください。\");\n    return null;\n}\n\n// Read the most recent finished window after allowing time for its last write.\nconst endAt = Math.floor((Date.now() - 5000) / intervalMs) * intervalMs;\nmsg.reportWindow = { start: endAt - intervalMs, end: endAt };\n\nconst traineeId = String(env.get(\"TRAINEE_ID\") ?? \"01\").replace(/'/g, \"''\");\nconst start = new Date(msg.reportWindow.start).toISOString();\nconst end = new Date(msg.reportWindow.end).toISOString();\nmsg.query = `SELECT sensor_id, AVG(\"value\") AS average_value, SUM(\"value\") AS total_value,\n    COUNT(\"value\") AS sample_count\n    FROM sensor_data\n    WHERE trainee_id = '${traineeId}' AND source = 'hourly-synthetic'\n      AND sensor_id IN ('stock_quantity', 'oven_temperature', 'run_seconds', 'production_count', 'reject_count')\n      AND \"value\" IS NOT NULL AND time >= to_timestamp('${start}') AND time < to_timestamp('${end}')\n    GROUP BY sensor_id`;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 415,
+    "y": 320,
+    "wires": [
+      [
+        "f3dd3eb2bad343e1"
+      ]
+    ],
+    "g": "65cf6db812b2437d"
+  },
+  {
+    "id": "f3dd3eb2bad343e1",
+    "type": "influxdb3-read",
+    "host": "",
+    "token": "",
+    "database": "",
+    "query": "",
+    "x": 650,
+    "y": 320,
+    "wires": [
+      [
+        "61d00c6205554ba1",
+        "02d267a249cb4e07"
+      ]
+    ],
+    "g": "65cf6db812b2437d"
+  },
+  {
+    "id": "61d00c6205554ba1",
+    "type": "function",
+    "name": "レポートの集計値をまとめる",
+    "func": "const job = msg.reportWindow;\nif (!job) return null;\n\nconst sensors = [\"stock_quantity\", \"oven_temperature\", \"run_seconds\", \"production_count\", \"reject_count\"];\nconst expectedCount = (job.end - job.start) / 5000;\nconst stats = Object.fromEntries((Array.isArray(msg.payload) ? msg.payload : []).map(row => [row.sensor_id, row]));\nif (sensors.some(sensorId => !Number.isFinite(stats[sensorId]?.average_value) ||\n        !Number.isFinite(stats[sensorId].total_value) ||\n        Number(stats[sensorId].sample_count) !== expectedCount)) {\n    node.warn(\"集計に必要な測定値がそろっていません。次の期間を待ってください。\");\n    return null;\n}\n\nconst idealCycleSeconds = 0.5;\nconst total = stats.production_count.total_value;\nconst rejected = stats.reject_count.total_value;\nconst wastePercent = total > 0 ? (rejected / total) * 100 : null;\nconst utc = time => new Date(time).toISOString().slice(0, -1).replace(\"T\", \" \");\nmsg.topic = \"INSERT INTO daily_reports (trainee_id, start_at, end_at, average_stock_quantity, \" +\n    \"average_oven_temperature, average_waste_rate, planned_seconds, run_seconds, ideal_cycle_seconds, \" +\n    \"total_count, reject_count, comment, submission_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \" +\n    \"ON DUPLICATE KEY UPDATE id = id\";\nmsg.payload = [\n    String(env.get(\"TRAINEE_ID\") ?? \"01\"), utc(job.start), utc(job.end),\n    stats.stock_quantity.average_value, stats.oven_temperature.average_value, wastePercent,\n    (job.end - job.start) / 1000, stats.run_seconds.total_value, idealCycleSeconds, total, rejected,\n    \"\", \"hourly-\" + job.start,\n];\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 875,
+    "y": 320,
+    "wires": [
+      []
+    ],
+    "g": "65cf6db812b2437d"
+  },
+  {
+    "id": "2d9c8af2bf5c45c3",
+    "type": "debug",
+    "name": "MySQLの保存結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload.affectedRows",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1390,
+    "y": 320,
+    "wires": [],
+    "g": "65cf6db812b2437d"
+  },
+  {
+    "id": "02d267a249cb4e07",
+    "type": "debug",
+    "name": "InfluxDBの集計結果",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 875,
+    "y": 395,
+    "wires": [],
+    "g": "65cf6db812b2437d"
+  }
+]

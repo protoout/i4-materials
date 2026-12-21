@@ -1,0 +1,71 @@
+[
+    {
+        "id": "da10302000000000",
+        "type": "tab",
+        "label": "疑似データ",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "da10302000000001",
+        "type": "inject",
+        "z": "da10302000000000",
+        "name": "温度を1回送る",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "200",
+        "payloadType": "num",
+        "x": 175,
+        "y": 100,
+        "wires": [
+            [
+                "da10302000000002"
+            ]
+        ]
+    },
+    {
+        "id": "da10302000000002",
+        "type": "function",
+        "z": "da10302000000000",
+        "name": "疑似データを作る",
+        "func": "msg.payload = {\n    value: msg.payload,\n    source: \"synthetic\",\n    signal: \"temperature\",\n    recorded_at: new Date().toISOString()\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 100,
+        "wires": [
+            [
+                "da10302000000003"
+            ]
+        ]
+    },
+    {
+        "id": "da10302000000003",
+        "type": "debug",
+        "z": "da10302000000000",
+        "name": "送る値と時刻",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 800,
+        "y": 100,
+        "wires": []
+    }
+]

@@ -1,0 +1,116 @@
+[
+  {
+    "id": "da10902000000000",
+    "type": "tab",
+    "label": "0902 Grafana Live",
+    "disabled": false,
+    "info": "Node-REDからGrafana Liveに0と1を直接送ります。InfluxDB、MySQL、MQTTは不要です。\n\n1. Grafanaの Administration → Users and access → Service accounts で、Grafana Liveへ書き込めるサービスアカウントのトークンを発行します。\n2. 「Grafana Live に POST」を開き、Node-REDから到達できるGrafanaのURLを設定します。両方が同じPCで動いている場合の初期値は http://127.0.0.1:3000/api/live/push/node_red_test です。認証をBearerにして、そのToken欄に発行したトークンを入力します。\n3. デプロイして「0 を送る」を1回押し、DebugにHTTP 200が出ることを確認します。\n4. Grafanaで Dashboards → New dashboard → Add visualization を開き、データソースに -- Grafana --、Query typeに Live Measurements、Channelに stream/node_red_test/plc_signal を選びます。可視化は Time series を使います。\n5. パネルを開いたまま「0 を送る」「1 を送る」を数秒ずつ間隔を空けて押します。グラフに押した順で値が出ればOKです。Grafana Liveは受信中の値を表示します。\n\nフロー内の整形ノードは、数値0/1、Boolean、または value にその値を持つオブジェクトを受け取れます。表示の時刻にはNode-REDで送った時点の時刻を使います。",
+    "env": []
+  },
+  {
+    "id": "da10902000000001",
+    "type": "inject",
+    "z": "da10902000000000",
+    "name": "0 を送る",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "0",
+    "payloadType": "num",
+    "x": 140,
+    "y": 100,
+    "wires": [
+      [
+        "da10902000000003"
+      ]
+    ]
+  },
+  {
+    "id": "da10902000000002",
+    "type": "inject",
+    "z": "da10902000000000",
+    "name": "1 を送る",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "payload": "1",
+    "payloadType": "num",
+    "x": 140,
+    "y": 160,
+    "wires": [
+      [
+        "da10902000000003"
+      ]
+    ]
+  },
+  {
+    "id": "da10902000000003",
+    "type": "function",
+    "z": "da10902000000000",
+    "name": "Grafana Live 用に整形",
+    "func": "const input = msg.payload?.value ?? msg.payload;\nconst value = typeof input === \"boolean\" ? Number(input) : input;\nif (value !== 0 && value !== 1) {\n    node.warn(\"0、1、またはBooleanを入力してください\");\n    return null;\n}\nconst timestampNs = BigInt(Date.now()) * 1000000n;\nreturn {\n    payload: `plc_signal value=${value} ${timestampNs}\\n`,\n    headers: { \"Content-Type\": \"text/plain\" },\n    followRedirects: false,\n    requestTimeout: 5000\n};",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 130,
+    "wires": [
+      [
+        "da10902000000004"
+      ]
+    ]
+  },
+  {
+    "id": "da10902000000004",
+    "type": "http request",
+    "z": "da10902000000000",
+    "name": "Grafana Live に POST",
+    "method": "POST",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "http://127.0.0.1:3000/api/live/push/node_red_test",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "authType": "bearer",
+    "senderr": false,
+    "headers": [],
+    "x": 600,
+    "y": 130,
+    "wires": [
+      [
+        "da10902000000005"
+      ]
+    ]
+  },
+  {
+    "id": "da10902000000005",
+    "type": "debug",
+    "z": "da10902000000000",
+    "name": "Grafana HTTP ステータス",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "statusCode",
+    "targetType": "msg",
+    "x": 860,
+    "y": 130,
+    "wires": []
+  }
+]

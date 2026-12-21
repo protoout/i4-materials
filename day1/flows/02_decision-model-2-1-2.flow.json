@@ -1,0 +1,109 @@
+[
+    {
+        "id": "b1f7204da6123f50",
+        "type": "tab",
+        "label": "カメラ検品",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "09de94cf7e582d32",
+        "type": "inject",
+        "z": "b1f7204da6123f50",
+        "name": "連続撮影を開始",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"command\":\"start\",\"interval\":2000}",
+        "payloadType": "json",
+        "x": 160,
+        "y": 280,
+        "wires": [
+            [
+                "fe15a212787f7af3"
+            ]
+        ]
+    },
+    {
+        "id": "77074e417f86a318",
+        "type": "inject",
+        "z": "b1f7204da6123f50",
+        "name": "撮影を停止",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"command\":\"stop\"}",
+        "payloadType": "json",
+        "x": 140,
+        "y": 380,
+        "wires": [
+            [
+                "fe15a212787f7af3"
+            ]
+        ]
+    },
+    {
+        "id": "fe15a212787f7af3",
+        "type": "triggerable-camera",
+        "z": "b1f7204da6123f50",
+        "name": "カメラ",
+        "interval": 2000,
+        "deviceId": "",
+        "outputFormat": "buffer",
+        "x": 370,
+        "y": 320,
+        "wires": [
+            [
+                "714bb1b1ab9341bd"
+            ]
+        ]
+    },
+    {
+        "id": "714bb1b1ab9341bd",
+        "type": "image",
+        "z": "b1f7204da6123f50",
+        "name": "画像をプレビュー",
+        "width": 160,
+        "data": "payload",
+        "dataType": "msg",
+        "thumbnail": false,
+        "active": true,
+        "pass": false,
+        "outputs": 0,
+        "x": 590,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "693ff5101b60b7eb",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-triggerable-browser-utils": "0.1.0",
+            "node-red-contrib-image-output": "0.6.4"
+        }
+    }
+]

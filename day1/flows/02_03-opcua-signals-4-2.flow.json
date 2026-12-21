@@ -1,0 +1,56 @@
+[
+  {
+    "id": "da10403300000051",
+    "type": "inject",
+    "z": "da10403300000001",
+    "name": "回転台の右旋回指令を購読",
+    "topic": "ns=2;s=Y28;datatype=Boolean",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 150,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "da10403300000052",
+    "type": "inject",
+    "z": "da10403300000001",
+    "name": "回転台右端を購読",
+    "topic": "ns=2;s=X0D;datatype=Boolean",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "x": 150,
+    "y": 160,
+    "wires": [
+      []
+    ]
+  }
+]

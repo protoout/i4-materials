@@ -1,0 +1,176 @@
+[
+  {
+    "id": "da10503000000020",
+    "type": "tab",
+    "label": "保管庫の温度を保存",
+    "disabled": false,
+    "info": "mqtt inで講師と同じブローカーを選び、Functionの受講者番号を変え、influxdb3 writeでiot_trainingの接続を選びます。"
+  },
+  {
+    "id": "da10503000000021",
+    "type": "mqtt in",
+    "z": "da10503000000020",
+    "name": "センサーデータをSubscribe",
+    "x": 200,
+    "y": 140,
+    "topic": "training/environment/simulated/storage",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "wires": [
+      [
+        "da10503000000022",
+        "da10503000000023"
+      ]
+    ]
+  },
+  {
+    "id": "da10503000000022",
+    "type": "debug",
+    "z": "da10503000000020",
+    "name": "Subscribeの結果（トピックと計測値）",
+    "x": 510,
+    "y": 80,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  },
+  {
+    "id": "da10503000000023",
+    "type": "function",
+    "z": "da10503000000020",
+    "name": "InfluxDB用に整形",
+    "func": "const traineeId = \"01\";\nconst temperature = msg.payload?.temperature;\nif (!Number.isFinite(temperature)) {\n    return null;\n}\n\nmsg.measurement = \"sensor_data\";\nmsg.payload = {\n    timestamp: Date.now(),\n    fields: { temperature },\n    tags: {\n        trainee_id: traineeId,\n        sensor_id: msg.topic,\n        source: \"mqtt\"\n    }\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 490,
+    "y": 180,
+    "wires": [
+      [
+        "da10503000000024"
+      ]
+    ]
+  },
+  {
+    "id": "da10503000000024",
+    "type": "influxdb3-write",
+    "z": "da10503000000020",
+    "name": "InfluxDBへ書き込む",
+    "influxdb": "",
+    "measurement": "",
+    "database": "",
+    "allowPartialWrites": false,
+    "noSync": false,
+    "x": 780,
+    "y": 180,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "da10503000000030",
+    "type": "tab",
+    "label": "練習用の温度をPublish",
+    "disabled": false,
+    "info": "mqtt outとmqtt inで同じブローカーを選びます。injectのmsg.topicとmqtt inのトピックに、同じ練習用トピックを設定します。"
+  },
+  {
+    "id": "da10503000000031",
+    "type": "inject",
+    "z": "da10503000000030",
+    "name": "練習用の温度を送る",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{\"temperature\":22.5}",
+    "payloadType": "json",
+    "x": 200,
+    "y": 100,
+    "wires": [
+      [
+        "da10503000000032"
+      ]
+    ]
+  },
+  {
+    "id": "da10503000000032",
+    "type": "mqtt out",
+    "z": "da10503000000030",
+    "name": "練習用トピックへPublish",
+    "topic": "",
+    "qos": "0",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "",
+    "x": 500,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "da10503000000033",
+    "type": "mqtt in",
+    "z": "da10503000000030",
+    "name": "練習用トピックをSubscribe",
+    "x": 220,
+    "y": 200,
+    "topic": "",
+    "qos": "0",
+    "datatype": "json",
+    "broker": "",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "wires": [
+      [
+        "da10503000000034"
+      ]
+    ]
+  },
+  {
+    "id": "da10503000000034",
+    "type": "debug",
+    "z": "da10503000000030",
+    "name": "受け取った練習用データ",
+    "x": 520,
+    "y": 200,
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "wires": []
+  }
+]
